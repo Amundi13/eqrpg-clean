@@ -1,5 +1,5 @@
 <section class="eq-clean-body">
-  <header><img src="{{actor.img}}" width="64" height="64" alt=""><label>Name <input name="name" value="{{actor.name}}"></label><strong>{{actor.type}}</strong></header>
+  <header><img src="{{actor.img}}" width="64" height="64" alt="{{actor.name}} portrait"><label>Name <input name="name" value="{{actor.name}}"></label><strong>{{#if (eqCleanEqual actor.type "character")}}Character{{else}}NPC{{/if}}</strong></header>
   <fieldset><legend>Identity</legend>
     <label>Race <input name="system.identity.race" value="{{system.identity.race}}"></label>
     <label>Class <input name="system.identity.className" value="{{system.identity.className}}"></label>
@@ -33,3 +33,4 @@
   <label>Notes and GM adjudication <textarea name="system.notes">{{system.notes}}</textarea></label>
   <p><small>Values are entered manually. Rolls use the modifier shown; automatic advancement, spell effects, and damage are not enabled.</small></p>
 </section>
+
