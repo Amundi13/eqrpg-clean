@@ -1,0 +1,32 @@
+name: Build testing release
+on:
+  push:
+    branches: [testing]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate system files
+        run: |
+          node --check module/main.mjs
+          node -e "const f=require('fs');let m=JSON.parse(f.readFileSync('system.json'));for(let p of [...m.esmodules,...m.styles]) if(!f.existsSync(p)) throw Error(p)"
+      - name: Package Foundry system
+        run: |
+          mkdir -p dist/eqrpg-clean
+          cp system.json dist/eqrpg-clean/
+          cp -R module styles templates dist/eqrpg-clean/
+          cd dist && zip -qr eqrpg-clean.zip eqrpg-clean
+      - name: Publish testing tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view testing >/dev/null 2>&1; then
+            gh release upload testing dist/eqrpg-clean.zip --clobber
+            gh release edit testing --title "Testing build ${{ github.sha }}" --notes "Development test build from testing branch. Do not install in a production world."
+          else
+            gh release create testing dist/eqrpg-clean.zip --title "Testing build ${{ github.sha }}" --notes "Development test build from testing branch. Do not install in a production world." --prerelease --target "${{ github.sha }}"
+          fi
