@@ -7,6 +7,7 @@
     <small>Rules record: {{system.identity.rulesVersion}}</small>
   </fieldset>
   {{#if canRecordFirstLevel}}<p><button type="button" data-action="recordFirstLevel">Record first character level</button> <small>Save race, class and effective ability scores first. GM must check race eligibility.</small></p>{{/if}}
+  {{#if canRecordNextLevel}}<p><button type="button" data-action="recordNextLevel">Roll and record next level</button> <small>Save the gaining class first. GM must check class eligibility and that the character is alive and conscious.</small></p>{{/if}}
   {{#if classReference}}
   <fieldset><legend>{{classReference.name}} class table: level {{classReference.row.level}}</legend>
     <div class="eq-class-reference">

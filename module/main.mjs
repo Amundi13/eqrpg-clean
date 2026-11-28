@@ -22,14 +22,14 @@ const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
     const abilities=Object.entries(this.actor.system.abilities).map(([key,score])=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":""}));
     const classReference=classReferenceAt(this.actor.system.identity.className,Number(this.actor.system.identity.level));
     const progression=progressionForHistory(this.actor.system.history);
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
   }
   static async recordFirstLevel() {
     const actor=this.actor;
@@ -50,6 +50,34 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     try {
       await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:null,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
       ui.notifications.info(`${actor.name}: first level recorded; skill and training awards remain pending.`);
+    } finally {recordingFirstLevel.delete(actor.id);}
+  }
+  static async recordNextLevel() {
+    const actor=this.actor;
+    const history=actor.system.history;
+    const current=progressionForHistory(history);
+    if (actor.type!=="character" || !actor.isOwner || !current || current.level>=30 || recordingFirstLevel.has(actor.id)) return ui.notifications.warn("This character has no valid advancement history, is at level 30, or is already advancing.");
+    const className=actor.system.identity.className;
+    const classLevel=history.filter(e=>e.className.toLowerCase().replace(/[\s-]/g,"")===className.toLowerCase().replace(/[\s-]/g,"")).length+1;
+    const reference=classReferenceAt(className,classLevel);
+    if (!reference) return ui.notifications.warn("Save one of the supported class names before advancing. Check multiclass eligibility with the GM.");
+    const hp=actor.system.resources.hp;
+    const con=Number(actor.system.abilities.con), intelligence=Number(actor.system.abilities.int);
+    if (con<1 || intelligence<1 || !Number.isInteger(hp.value) || !Number.isInteger(hp.max)) return ui.notifications.warn("Enter valid effective CON, INT, and HP values before advancing.");
+    const snapshot=actor._stats?.modifiedTime;
+    recordingFirstLevel.add(actor.id);
+    try {
+      const die=await new Roll(`1d${reference.hitDie}`).evaluate();
+      await die.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor:`${actor.name}: ${reference.name} level ${classLevel} original HP die (PHB 50)`});
+      const gained=Math.max(1,die.total+abilityModifier(con));
+      const skillAward=Math.max(1,reference.skillBase+abilityModifier(intelligence));
+      const next=progressionForHistory([...history,{className:reference.name}]);
+      if (!next) return ui.notifications.warn("Unable to calculate this class progression.");
+      const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record character level"},content:`<p>${Handlebars.escapeExpression(actor.name)}: ${Handlebars.escapeExpression(reference.name)} ${classLevel} (character level ${next.level}).</p><p>HP die ${die.total} + CON ${abilityModifier(con)} = <strong>+${gained} HP</strong>. Current HP ${hp.value}  ${hp.value+gained}; maximum ${hp.max}  ${hp.max+gained}.</p><p>Base BAB ${current.bab}  ${next.bab}; Fort ${current.fort}  ${next.fort}; Ref ${current.reflex}  ${next.reflex}; Will ${current.will}  ${next.will}.</p><p>Earn ${skillAward} base skill points using current effective INT ${intelligence}; racial extras and spending await GM review and training. Confirm only if this character is alive and conscious and the GM has checked class eligibility and any outstanding effects.</p>`,yes:{label:"Record level"},no:{label:"Cancel"}});
+      if (!confirmed) return;
+      if (actor._stats?.modifiedTime!==snapshot || actor.system.history.length!==history.length) return ui.notifications.warn("Character changed during advancement. Review and try again.");
+      await actor.update({"system.history":[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":next.level,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":hp.value+gained,"system.resources.hp.max":hp.max+gained});
+      ui.notifications.info(`${actor.name}: level ${next.level} recorded. Skill spending and training remain pending.`);
     } finally {recordingFirstLevel.delete(actor.id);}
   }
   static async rollAbility(event,button) {
