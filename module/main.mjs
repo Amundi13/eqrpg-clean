@@ -11,7 +11,7 @@ class PersonData extends foundry.abstract.TypeDataModel {
       resources:new F.SchemaField({hp:resource(),mana:resource(),temporaryHp:new F.NumberField({integer:true,min:0,initial:0})}),
       combat:new F.SchemaField({initiative:new F.NumberField({integer:true,initial:0}),attack:new F.NumberField({integer:true,initial:0}),armorClass:new F.NumberField({integer:true,initial:10}),fortitude:new F.NumberField({integer:true,initial:0}),reflex:new F.NumberField({integer:true,initial:0}),will:new F.NumberField({integer:true,initial:0})}),
       notes:new F.StringField({initial:""}),
-      history:new F.ArrayField(new F.SchemaField({className:new F.StringField({initial:""}),originalHpRoll:new F.NumberField({integer:true,min:0,initial:0}),skillAward:new F.NumberField({integer:true,min:0,initial:0}),trainingComplete:new F.BooleanField({initial:false})}),{initial:[]})
+      history:new F.ArrayField(new F.SchemaField({className:new F.StringField({initial:""}),originalHpRoll:new F.NumberField({integer:true,min:0,initial:0}),hpGain:new F.NumberField({integer:true,min:0,initial:0}),skillAward:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),trainingComplete:new F.BooleanField({initial:false})}),{initial:[]})
     };
   }
 }
@@ -20,15 +20,37 @@ class EntryData extends foundry.abstract.TypeDataModel {
 }
 const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
+const recordingFirstLevel=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
     const abilities=Object.entries(this.actor.system.abilities).map(([key,score])=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":""}));
     const classReference=classReferenceAt(this.actor.system.identity.className,Number(this.actor.system.identity.level));
     const progression=progressionForHistory(this.actor.system.history);
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
+  }
+  static async recordFirstLevel() {
+    const actor=this.actor;
+    if (actor.type!=="character" || !actor.isOwner || actor.system.history.length || recordingFirstLevel.has(actor.id)) return ui.notifications.warn("First level has already been recorded or cannot be edited.");
+    const identity=actor.system.identity;
+    const reference=classReferenceAt(identity.className,1);
+    if (!reference || !identity.race.trim()) return ui.notifications.warn("Save a race and one of the five supported class names before recording the first level.");
+    const hp=actor.system.resources.hp;
+    if (hp.value!==0 || hp.max!==0) return ui.notifications.warn("Existing HP is present. Review it with the GM before recording the first level.");
+    const con=Number(actor.system.abilities.con);
+    if (con<1) return ui.notifications.warn("Enter an effective Constitution score of at least 1 first.");
+    const gained=Math.max(1,reference.hitDie+abilityModifier(con));
+    const snapshot=actor._stats?.modifiedTime;
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record first character level"},content:`<p>Record ${Handlebars.escapeExpression(reference.name)} level 1 for ${Handlebars.escapeExpression(actor.name)} (${Handlebars.escapeExpression(identity.race)})?</p><p>First hit die: maximum d${reference.hitDie}; Constitution modifier: ${abilityModifier(con)>=0?"+":""}${abilityModifier(con)}; starting HP: <strong>${gained}</strong>.</p><p>Skill award, racial adjustments, mana, and class training remain pending GM review. Confirm only after entering final ability scores and checking race eligibility.</p>`,yes:{label:"Record level 1"},no:{label:"Cancel"}});
+    if (!confirmed) return;
+    if (actor.system.history.length || actor._stats?.modifiedTime!==snapshot) return ui.notifications.warn("Character changed while confirmation was open. Review and try again.");
+    recordingFirstLevel.add(actor.id);
+    try {
+      await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:null,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
+      ui.notifications.info(`${actor.name}: first level recorded; skill and training awards remain pending.`);
+    } finally {recordingFirstLevel.delete(actor.id);}
   }
   static async rollAbility(event,button) {
     const key=button.dataset.ability;
