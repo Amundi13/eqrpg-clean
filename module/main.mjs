@@ -22,7 +22,7 @@ const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
-  async _prepareContext(options) {return {...await super._prepareContext(options),system:this.actor.system,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};}
+  async _prepareContext(options) {return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};}
   static async roll(event,button) {
     const key=button.dataset.roll;
     const allowed=new Set(["initiative","attack","fortitude","reflex","will"]);
@@ -38,7 +38,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 class EntrySheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   static DEFAULT_OPTIONS={classes:["eq-clean","item"],tag:"form",position:{width:550,height:430},form:{submitOnChange:true,closeOnSubmit:false}};
   static PARTS={main:{template:"systems/eqrpg-clean/templates/item.hbs"}};
-  async _prepareContext(options){return {...await super._prepareContext(options),system:this.item.system};}
+  async _prepareContext(options){return {...await super._prepareContext(options),item:this.item,system:this.item.system};}
 }
 Hooks.once("init",()=>{
   Handlebars.registerHelper("eqCleanEqual",(a,b)=>a===b);
@@ -48,3 +48,4 @@ Hooks.once("init",()=>{
   DocumentSheetConfig.registerSheet(foundry.documents.Actor,"eqrpg-clean",PersonSheet,{types:["character","npc"],makeDefault:true});
   DocumentSheetConfig.registerSheet(foundry.documents.Item,"eqrpg-clean",EntrySheet,{types:["equipment","spell","feature"],makeDefault:true});
 });
+
