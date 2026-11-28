@@ -1,4 +1,5 @@
 // This package deliberately does not import the previous eqrpg system.
+import {abilityModifier} from "./rules.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -20,9 +21,21 @@ class EntryData extends foundry.abstract.TypeDataModel {
 const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
-  async _prepareContext(options) {return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};}
+  async _prepareContext(options) {
+    const abilities=Object.entries(this.actor.system.abilities).map(([key,score])=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":""}));
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
+  }
+  static async rollAbility(event,button) {
+    const key=button.dataset.ability;
+    if (!new Set(["str","dex","con","int","wis","cha"]).has(key)) return;
+    const score=Number(this.actor.system.abilities[key]);
+    if (score===0) return ui.notifications.warn("A score of 0 has special rules; resolve this check with the GM.");
+    const bonus=abilityModifier(score);
+    const roll=await new Roll(`1d20 + ${bonus}`).evaluate();
+    await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:`${this.actor.name}: ${key.toUpperCase()} ability check (PHB 27)`});
+  }
   static async roll(event,button) {
     const key=button.dataset.roll;
     const allowed=new Set(["initiative","attack","fortitude","reflex","will"]);

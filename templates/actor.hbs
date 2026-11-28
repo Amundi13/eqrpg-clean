@@ -6,13 +6,8 @@
     <label>Level <input type="number" min="1" name="system.identity.level" value="{{system.identity.level}}"></label>
     <small>Rules record: {{system.identity.rulesVersion}}</small>
   </fieldset>
-  <fieldset><legend>Abilities (recorded scores)</legend><div class="eq-grid">
-    <label>STR <input type="number" name="system.abilities.str" value="{{system.abilities.str}}"></label>
-    <label>DEX <input type="number" name="system.abilities.dex" value="{{system.abilities.dex}}"></label>
-    <label>CON <input type="number" name="system.abilities.con" value="{{system.abilities.con}}"></label>
-    <label>INT <input type="number" name="system.abilities.int" value="{{system.abilities.int}}"></label>
-    <label>WIS <input type="number" name="system.abilities.wis" value="{{system.abilities.wis}}"></label>
-    <label>CHA <input type="number" name="system.abilities.cha" value="{{system.abilities.cha}}"></label>
+  <fieldset><legend>Abilities (PHB 27)</legend><div class="eq-grid">
+    {{#each abilities}}<label>{{this.key}} <input type="number" min="0" name="system.abilities.{{this.key}}" value="{{this.score}}"><span title="Derived modifier">{{this.sign}}{{this.modifier}}</span><button type="button" data-action="rollAbility" data-ability="{{this.key}}" title="Roll ability check">Roll</button></label>{{/each}}
   </div></fieldset>
   <fieldset><legend>Resources (manual)</legend><div class="eq-grid">
     <label>HP <input type="number" name="system.resources.hp.value" value="{{system.resources.hp.value}}"></label>

@@ -6,6 +6,7 @@
 .eq-clean-body .eq-grid label {display:flex; flex-wrap:nowrap; min-width:0}
 .eq-clean-body .eq-grid input {min-width:0; width:5.5rem; flex:1}
 .eq-clean-body .eq-grid button {flex:none; white-space:nowrap}
+.eq-clean-body .eq-grid span {min-width:2rem; text-align:center}
 .eq-clean-body input {width:7rem}
 .eq-clean-body input[name="name"],.eq-clean-body input[name="system.identity.className"],.eq-clean-body input[name="system.identity.race"],.eq-clean-body input[name="system.source"] {width:12rem}
 .eq-clean-body .eq-grid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; width:100%; align-items:center}
