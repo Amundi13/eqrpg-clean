@@ -1,12 +1,12 @@
 <section class="eq-clean-body">
   <header><img src="{{actor.img}}" width="64" height="64" alt="{{actor.name}} portrait"><label>Name <input name="name" value="{{actor.name}}"></label><strong>{{#if (eqCleanEqual actor.type "character")}}Character{{else}}NPC{{/if}}</strong></header>
   <fieldset><legend>Identity</legend>
-    <label>Race <input name="system.identity.race" value="{{system.identity.race}}"></label>
-    <label>Class <input name="system.identity.className" value="{{system.identity.className}}"></label>
+    <label>Race <select name="system.identity.race" {{#if hasRecordedLevel}}disabled title="Recorded race changes require GM correction"{{/if}}><option value="">Select race</option>{{#if unknownRace}}<option selected value="{{unknownRace}}">{{unknownRace}} (existing value; review)</option>{{/if}}{{#each raceOptions}}<option value="{{this.name}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>{{/each}}</select></label>
+    <label>Class <select name="system.identity.className"><option value="">Select class</option>{{#if unknownClass}}<option selected value="{{unknownClass}}">{{unknownClass}} (existing value; review)</option>{{/if}}{{#each classOptions}}<option value="{{this.name}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>{{/each}}</select></label>
     <label>Level <input type="number" min="1" name="system.identity.level" value="{{system.identity.level}}"></label>
     <small>Rules record: {{system.identity.rulesVersion}}</small>
   </fieldset>
-  {{#if canRecordFirstLevel}}<p><button type="button" data-action="recordFirstLevel">Record first character level</button> <small>Save race, class and effective ability scores first. GM must check race eligibility.</small></p>{{/if}}
+  {{#if canRecordFirstLevel}}<p><button type="button" data-action="recordFirstLevel">Record first character level</button> <small>Select race, then class, and save effective ability scores first.</small></p>{{/if}}
   {{#if canRecordNextLevel}}<p><button type="button" data-action="recordNextLevel">Roll and record next level</button> <small>Save the gaining class first. GM must check class eligibility and that the character is alive and conscious.</small></p>{{/if}}
   {{#if classReference}}
   <fieldset><legend>{{classReference.name}} class table: level {{classReference.row.level}}</legend>

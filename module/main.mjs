@@ -1,5 +1,6 @@
 // This package deliberately does not import the previous eqrpg system.
 import {abilityModifier,classReferenceAt,progressionForHistory} from "./rules.mjs";
+import {RACES,SUPPORTED_CLASSES,legalClass} from "./races.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -29,14 +30,18 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const abilities=Object.entries(this.actor.system.abilities).map(([key,score])=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":""}));
     const classReference=classReferenceAt(this.actor.system.identity.className,Number(this.actor.system.identity.level));
     const progression=progressionForHistory(this.actor.system.history);
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
+    const race=this.actor.system.identity.race, className=this.actor.system.identity.className;
+    const raceOptions=RACES.map(name=>({name,selected:name===race}));
+    const available=SUPPORTED_CLASSES.filter(name=>legalClass(race,name));
+    const classOptions=available.map(name=>({name,selected:name===className}));
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,raceOptions,classOptions,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
   }
   static async recordFirstLevel() {
     const actor=this.actor;
     if (actor.type!=="character" || !actor.isOwner || actor.system.history.length || recordingFirstLevel.has(actor.id)) return ui.notifications.warn("First level has already been recorded or cannot be edited.");
     const identity=actor.system.identity;
     const reference=classReferenceAt(identity.className,1);
-    if (!reference || !identity.race.trim()) return ui.notifications.warn("Save a race and one of the five supported class names before recording the first level.");
+    if (!reference || !legalClass(identity.race,reference.name)) return ui.notifications.warn("Select a permitted race and class combination before recording the first level (PHB 31).");
     const hp=actor.system.resources.hp;
     if (hp.value!==0 || hp.max!==0) return ui.notifications.warn("Existing HP is present. Review it with the GM before recording the first level.");
     const con=Number(actor.system.abilities.con);
@@ -60,7 +65,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const className=actor.system.identity.className;
     const classLevel=history.filter(e=>e.className.toLowerCase().replace(/[\s-]/g,"")===className.toLowerCase().replace(/[\s-]/g,"")).length+1;
     const reference=classReferenceAt(className,classLevel);
-    if (!reference) return ui.notifications.warn("Save one of the supported class names before advancing. Check multiclass eligibility with the GM.");
+    if (!reference || !legalClass(actor.system.identity.race,reference.name)) return ui.notifications.warn("Choose a class permitted for this character's race (PHB 31). Check other multiclass requirements with the GM.");
     const hp=actor.system.resources.hp;
     const con=Number(actor.system.abilities.con), intelligence=Number(actor.system.abilities.int);
     if (con<1 || intelligence<1 || !Number.isInteger(hp.value) || !Number.isInteger(hp.max)) return ui.notifications.warn("Enter valid effective CON, INT, and HP values before advancing.");
