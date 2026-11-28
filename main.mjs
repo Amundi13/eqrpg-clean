@@ -1,0 +1,50 @@
+// This package deliberately does not import the previous eqrpg system.
+const F = foundry.data.fields;
+class PersonData extends foundry.abstract.TypeDataModel {
+  static defineSchema() {
+    const score = () => new F.NumberField({integer:true, initial:10, min:0});
+    const resource = () => new F.SchemaField({value:new F.NumberField({integer:true,initial:0}),max:new F.NumberField({integer:true,initial:0,min:0})});
+    return {
+      identity:new F.SchemaField({race:new F.StringField({initial:""}),className:new F.StringField({initial:""}),level:new F.NumberField({integer:true,min:1,initial:1}),rulesVersion:new F.StringField({initial:"manual-v1"})}),
+      abilities:new F.SchemaField({str:score(),dex:score(),con:score(),int:score(),wis:score(),cha:score()}),
+      resources:new F.SchemaField({hp:resource(),mana:resource(),temporaryHp:new F.NumberField({integer:true,min:0,initial:0})}),
+      combat:new F.SchemaField({initiative:new F.NumberField({integer:true,initial:0}),attack:new F.NumberField({integer:true,initial:0}),armorClass:new F.NumberField({integer:true,initial:10}),fortitude:new F.NumberField({integer:true,initial:0}),reflex:new F.NumberField({integer:true,initial:0}),will:new F.NumberField({integer:true,initial:0})}),
+      notes:new F.StringField({initial:""}),
+      history:new F.ArrayField(new F.SchemaField({className:new F.StringField({initial:""}),originalHpRoll:new F.NumberField({integer:true,min:0,initial:0}),skillAward:new F.NumberField({integer:true,min:0,initial:0}),trainingComplete:new F.BooleanField({initial:false})}),{initial:[]})
+    };
+  }
+}
+class EntryData extends foundry.abstract.TypeDataModel {
+  static defineSchema() { return {description:new F.StringField({initial:""}),source:new F.StringField({initial:""}),status:new F.StringField({initial:"unverified"}),formula:new F.StringField({initial:""}),quantity:new F.NumberField({integer:true,min:0,initial:1})}; }
+}
+const {HandlebarsApplicationMixin} = foundry.applications.api;
+const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
+class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll}};
+  static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
+  async _prepareContext(options) {return {...await super._prepareContext(options),system:this.actor.system,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};}
+  static async roll(event,button) {
+    const key=button.dataset.roll;
+    const allowed=new Set(["initiative","attack","fortitude","reflex","will"]);
+    if (!allowed.has(key)) return;
+    const actor=this.actor;
+    const bonus=Number(actor.system.combat[key]);
+    if (!Number.isFinite(bonus)) return ui.notifications.warn("Enter a valid modifier first.");
+    const roll=new Roll(`1d20 + ${bonus}`);
+    await roll.evaluate();
+    await roll.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor:`${actor.name}: ${key} (manual modifier)`});
+  }
+}
+class EntrySheet extends HandlebarsApplicationMixin(ItemSheetV2) {
+  static DEFAULT_OPTIONS={classes:["eq-clean","item"],tag:"form",position:{width:550,height:430},form:{submitOnChange:true,closeOnSubmit:false}};
+  static PARTS={main:{template:"systems/eqrpg-clean/templates/item.hbs"}};
+  async _prepareContext(options){return {...await super._prepareContext(options),system:this.item.system};}
+}
+Hooks.once("init",()=>{
+  Handlebars.registerHelper("eqCleanEqual",(a,b)=>a===b);
+  const {DocumentSheetConfig}=foundry.applications.apps;
+  CONFIG.Actor.dataModels={character:PersonData,npc:PersonData};
+  CONFIG.Item.dataModels={equipment:EntryData,spell:EntryData,feature:EntryData};
+  DocumentSheetConfig.registerSheet(foundry.documents.Actor,"eqrpg-clean",PersonSheet,{types:["character","npc"],makeDefault:true});
+  DocumentSheetConfig.registerSheet(foundry.documents.Item,"eqrpg-clean",EntrySheet,{types:["equipment","spell","feature"],makeDefault:true});
+});

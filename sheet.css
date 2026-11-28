@@ -1,0 +1,8 @@
+.eq-clean-body {padding:1rem; overflow:auto; height:100%; display:flex; flex-direction:column; gap:.7rem}
+.eq-clean-body header {display:flex; align-items:center; gap:1rem}
+.eq-clean-body fieldset {border:1px solid #857a68; padding:.6rem; display:flex; flex-wrap:wrap; gap:.5rem}
+.eq-clean-body label {display:flex; align-items:center; gap:.4rem; flex-wrap:wrap}
+.eq-clean-body input {width:7rem}
+.eq-clean-body input[name="name"],.eq-clean-body input[name="system.identity.className"],.eq-clean-body input[name="system.identity.race"],.eq-clean-body input[name="system.source"] {width:12rem}
+.eq-clean-body .eq-grid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; width:100%}
+.eq-clean-body textarea {width:100%; min-height:5rem}

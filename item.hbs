@@ -1,0 +1,8 @@
+<section class="eq-clean-body"><h2>{{item.name}} ({{item.type}})</h2>
+  <label>Name <input name="name" value="{{item.name}}"></label>
+  <label>Rules status <select name="system.status"><option value="unverified" {{#if (eqCleanEqual system.status "unverified")}}selected{{/if}}>Unverified</option><option value="raw" {{#if (eqCleanEqual system.status "raw")}}selected{{/if}}>PDF verified</option><option value="interpretation" {{#if (eqCleanEqual system.status "interpretation")}}selected{{/if}}>Approved interpretation</option><option value="house-rule" {{#if (eqCleanEqual system.status "house-rule")}}selected{{/if}}>House rule</option></select></label>
+  <label>Source page or decision ID <input name="system.source" value="{{system.source}}"></label>
+  <label>Formula (reference only) <input name="system.formula" value="{{system.formula}}"></label>
+  <label>Quantity <input type="number" min="0" name="system.quantity" value="{{system.quantity}}"></label>
+  <label>Description <textarea name="system.description">{{system.description}}</textarea></label>
+</section>
