@@ -1,5 +1,5 @@
 // This package deliberately does not import the previous eqrpg system.
-import {abilityModifier} from "./rules.mjs";
+import {abilityModifier,classReferenceAt,progressionForHistory} from "./rules.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -26,7 +26,9 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
     const abilities=Object.entries(this.actor.system.abilities).map(([key,score])=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":""}));
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
+    const classReference=classReferenceAt(this.actor.system.identity.className,Number(this.actor.system.identity.level));
+    const progression=progressionForHistory(this.actor.system.history);
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
   }
   static async rollAbility(event,button) {
     const key=button.dataset.ability;

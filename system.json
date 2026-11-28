@@ -2,7 +2,7 @@
   "id": "eqrpg-clean",
   "title": "EverQuest RPG Clean Rules",
   "description": "A fresh EverQuest RPG system with manual-first play and explicit rules provenance.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "url": "https://github.com/Amundi13/eqrpg-clean",
   "manifest": "https://raw.githubusercontent.com/Amundi13/eqrpg-clean/testing/system.json",
   "download": "https://github.com/Amundi13/eqrpg-clean/releases/download/testing/eqrpg-clean.zip",

@@ -4,3 +4,31 @@ export function abilityModifier(score) {
   return Math.floor((score - 10) / 2);
 }
 
+import {CLASS_TABLES} from "./class-tables.mjs";
+
+export function classReferenceAt(name, level) {
+  const key=String(name??"").toLowerCase().replace(/[\s-]/g,"");
+  const reference=CLASS_TABLES[key];
+  if (!reference || !Number.isInteger(level) || level<1 || level>30) return null;
+  return {...reference, row:reference.levels[level-1], levels:undefined};
+}
+
+// Only recorded ordered levels are authoritative for a character's base totals.
+// A sheet's free-text class and level fields are not evidence of advancement.
+export function progressionForHistory(history) {
+  if (!Array.isArray(history) || !history.length || history.length>30) return null;
+  const counts=new Map();
+  const totals={bab:0,fort:0,reflex:0,will:0};
+  for (const event of history) {
+    const name=event?.className;
+    const key=String(name??"").toLowerCase().replace(/[\s-]/g,"");
+    const level=(counts.get(key)??0)+1;
+    const current=classReferenceAt(name,level);
+    if (!current) return null;
+    const prior=level>1?classReferenceAt(name,level-1).row:null;
+    for (const field of Object.keys(totals)) totals[field]+=current.row[field]-(prior?.[field]??0);
+    counts.set(key,level);
+  }
+  return {level:history.length,...totals,classes:[...counts].map(([name,level])=>({name:CLASS_TABLES[name].name,level}))};
+}
+

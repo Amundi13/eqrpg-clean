@@ -6,6 +6,16 @@
     <label>Level <input type="number" min="1" name="system.identity.level" value="{{system.identity.level}}"></label>
     <small>Rules record: {{system.identity.rulesVersion}}</small>
   </fieldset>
+  {{#if classReference}}
+  <fieldset><legend>{{classReference.name}} class table: level {{classReference.row.level}}</legend>
+    <div class="eq-class-reference">
+      <span>BAB +{{classReference.row.bab}}</span><span>Fort +{{classReference.row.fort}}</span><span>Ref +{{classReference.row.reflex}}</span><span>Will +{{classReference.row.will}}</span>
+      <span>HD d{{classReference.hitDie}}</span><span>Skill base {{classReference.skillBase}}</span>
+    </div>
+    <small>{{classReference.source}}. These are class table values, before ability and other modifiers. Features: {{classReference.row.feature}}. Free-text level is a reference preview until advancement history is recorded.</small>
+  </fieldset>
+  {{/if}}
+  {{#if progression}}<p>Recorded base progression: level {{progression.level}}, BAB +{{progression.bab}}, Fort +{{progression.fort}}, Ref +{{progression.reflex}}, Will +{{progression.will}}.</p>{{/if}}
   <fieldset><legend>Abilities (PHB 27)</legend><div class="eq-grid">
     {{#each abilities}}<label>{{this.key}} <input type="number" min="0" name="system.abilities.{{this.key}}" value="{{this.score}}"><span title="Derived modifier">{{this.sign}}{{this.modifier}}</span><button type="button" data-action="rollAbility" data-ability="{{this.key}}" title="Roll ability check">Roll</button></label>{{/each}}
   </div></fieldset>
