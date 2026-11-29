@@ -15,4 +15,5 @@
 .eq-clean-body .eq-resource-actions,.eq-clean-body .eq-entry-controls,.eq-clean-body .eq-entry {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
 .eq-clean-body .eq-entry {width:100%}
 .eq-clean-body .eq-entry span {flex:1;min-width:12rem}
+.eq-clean-body .eq-history {display:flex;flex-direction:column;align-items:flex-start}
 

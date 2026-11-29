@@ -3,7 +3,7 @@
   <fieldset><legend>Identity</legend>
     <label>Race <select name="system.identity.race" {{#if hasRecordedLevel}}disabled title="Recorded race changes require GM correction"{{/if}}><option value="">Select race</option>{{#if unknownRace}}<option selected value="{{unknownRace}}">{{unknownRace}} (existing value; review)</option>{{/if}}{{#each raceOptions}}<option value="{{this.name}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>{{/each}}</select></label>
     <label>Class <select name="system.identity.className"><option value="">Select class</option>{{#if unknownClass}}<option selected value="{{unknownClass}}">{{unknownClass}} (existing value; review)</option>{{/if}}{{#each classOptions}}<option value="{{this.name}}" {{#if this.selected}}selected{{/if}}>{{this.name}}</option>{{/each}}</select></label>
-    <label>Level <input type="number" min="1" name="system.identity.level" value="{{system.identity.level}}"></label>
+    <label>Level <input type="number" min="1" name="system.identity.level" value="{{system.identity.level}}" {{#if hasRecordedLevel}}readonly title="Recorded by advancement history"{{/if}}></label>
     <small>Rules record: {{system.identity.rulesVersion}}</small>
   </fieldset>
   {{#if canRecordFirstLevel}}<p><button type="button" data-action="recordFirstLevel">Record first character level</button> <small>Select race, then class, and save effective ability scores first.</small></p>{{/if}}
@@ -18,6 +18,9 @@
   </fieldset>
   {{/if}}
   {{#if progression}}<p>Recorded base progression: level {{progression.level}}, BAB +{{progression.bab}}, Fort +{{progression.fort}}, Ref +{{progression.reflex}}, Will +{{progression.will}}.</p>{{/if}}
+  {{#if levels.length}}<fieldset class="eq-history"><legend>Advancement record</legend><small>Earned base skill awards: {{earnedBaseSkills}}; first-level award and racial additions may still need review. Spending is not tracked yet.</small>
+    {{#each levels}}<div>Level {{this.number}}: {{this.className}}; original HD {{this.originalHpRoll}}; HP gained {{this.hpGain}}; base skill award {{#if this.skillPending}}pending{{else}}{{this.skillAward}}{{/if}}; training {{#if this.trainingComplete}}recorded complete{{else}}pending{{/if}}</div>{{/each}}
+  </fieldset>{{/if}}
   <fieldset><legend>Abilities (PHB 27)</legend><div class="eq-grid">
     {{#each abilities}}<label>{{this.key}} <input type="number" min="0" name="system.abilities.{{this.key}}" value="{{this.score}}"><span title="Derived modifier">{{this.sign}}{{this.modifier}}</span><button type="button" data-action="rollAbility" data-ability="{{this.key}}" title="Roll ability check">Roll</button></label>{{/each}}
   </div></fieldset>

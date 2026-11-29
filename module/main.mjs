@@ -22,6 +22,7 @@ class EntryData extends foundry.abstract.TypeDataModel {
 const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
+const adjustingResources=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
@@ -34,7 +35,9 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const raceOptions=RACES.map(name=>({name,selected:name===race}));
     const available=SUPPORTED_CLASSES.filter(name=>legalClass(race,name));
     const classOptions=available.map(name=>({name,selected:name===className}));
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,raceOptions,classOptions,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula})),editable:this.isEditable};
+    const levels=this.actor.system.history.map((entry,index)=>({number:index+1,className:entry.className,originalHpRoll:entry.originalHpRoll,hpGain:entry.hpGain,skillAward:entry.skillAward,skillPending:entry.skillAward===null,trainingComplete:entry.trainingComplete}));
+    const earnedBaseSkills=levels.reduce((sum,entry)=>sum+(entry.skillAward??0),0);
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula})),editable:this.isEditable};
   }
   static async createItem(event,button) {
     const type=this.element.querySelector('[data-entry-type]')?.value;
@@ -60,7 +63,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     } catch (error) {ui.notifications.error(`Could not roll ${item.name}: check its formula.`);console.error("EQRPG item roll",error);}
   }
   static async adjustResource(event,button) {
-    if (!this.isEditable) return;
+    if (!this.isEditable || adjustingResources.has(this.actor.id)) return;
     const key=button.dataset.resource;
     if (!new Set(["hp","mana"]).has(key)) return;
     const field=this.element.querySelector(`[data-adjust-${key}]`);
@@ -70,9 +73,12 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!Number.isSafeInteger(delta) || delta===0) return ui.notifications.warn("Enter a nonzero whole amount.");
     const before=resource.value,next=before+delta;
     if (!Number.isSafeInteger(next) || (key==="mana" && (next<0 || next>resource.max))) return ui.notifications.warn("Mana must stay between zero and its recorded maximum.");
-    await this.actor.update({[`system.resources.${key}.value`]:next});
-    field.value="";
-    await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:`<p>${Handlebars.escapeExpression(this.actor.name)}: ${key.toUpperCase()} ${delta>0?"+":""}${delta} (${before}  ${next}). Manual adjustment; effects and mitigation adjudicated by the GM.</p>`});
+    adjustingResources.add(this.actor.id);
+    try {
+      await this.actor.update({[`system.resources.${key}.value`]:next});
+      field.value="";
+      await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:`<p>${Handlebars.escapeExpression(this.actor.name)}: ${key.toUpperCase()} ${delta>0?"+":""}${delta} (${before}  ${next}). Manual adjustment; effects and mitigation adjudicated by the GM.</p>`});
+    } finally {adjustingResources.delete(this.actor.id);}
   }
   static async recordFirstLevel() {
     const actor=this.actor;
