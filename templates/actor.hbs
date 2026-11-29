@@ -28,6 +28,7 @@
     <label>Maximum mana <input type="number" name="system.resources.mana.max" value="{{system.resources.mana.max}}"></label>
     <label>Temporary HP <input type="number" name="system.resources.temporaryHp" value="{{system.resources.temporaryHp}}"></label>
   </div></fieldset>
+  <div class="eq-resource-actions"><label>HP change <input type="number" step="1" data-adjust-hp placeholder="-5 or +3"></label><button type="button" data-action="adjustResource" data-resource="hp">Apply HP</button><label>Mana change <input type="number" step="1" data-adjust-mana placeholder="-2 or +4"></label><button type="button" data-action="adjustResource" data-resource="mana">Apply mana</button></div>
   <fieldset><legend>Combat modifiers (manual)</legend><div class="eq-grid">
     <label>AC <input type="number" name="system.combat.armorClass" value="{{system.combat.armorClass}}"></label>
     <label>Initiative <input type="number" name="system.combat.initiative" value="{{system.combat.initiative}}"><button type="button" data-action="roll" data-roll="initiative">Roll</button></label>
@@ -36,8 +37,9 @@
     <label>Reflex <input type="number" name="system.combat.reflex" value="{{system.combat.reflex}}"><button type="button" data-action="roll" data-roll="reflex">Roll</button></label>
     <label>Will <input type="number" name="system.combat.will" value="{{system.combat.will}}"><button type="button" data-action="roll" data-roll="will">Roll</button></label>
   </div></fieldset>
-  <fieldset><legend>Items and spells</legend>{{#each items}}<div>{{this.name}} ({{this.type}}; {{this.status}})</div>{{else}}<small>Drag items here or create them in the Items tab.</small>{{/each}}</fieldset>
+  <fieldset><legend>Items, spells, skills and features</legend><div class="eq-entry-controls"><select data-entry-type><option value="equipment">Equipment</option><option value="spell">Spell</option><option value="skill">Skill</option><option value="feature">Feature</option></select><button type="button" data-action="createItem">Add entry</button></div>
+    {{#each items}}<div class="eq-entry"><span>{{this.name}} ({{this.type}}; {{this.status}})</span><button type="button" data-action="openItem" data-item-id="{{this.id}}">Edit</button>{{#if this.formula}}<button type="button" data-action="rollItem" data-item-id="{{this.id}}">Roll</button>{{/if}}<button type="button" data-action="deleteItem" data-item-id="{{this.id}}">Delete</button></div>{{else}}<small>Add an entry above or drag an item here.</small>{{/each}}</fieldset>
   <label>Notes and GM adjudication <textarea name="system.notes">{{system.notes}}</textarea></label>
-  <p><small>Combat modifiers, mana, skills, and training remain manual. Rolls use the modifier shown; spell effects and damage are not automated.</small></p>
+  <p><small>Combat modifiers, skill training, spell effects, damage mitigation and conditions are adjudicated manually. Resource changes are logged in chat.</small></p>
 </section>
 

@@ -2,7 +2,7 @@
   "id": "eqrpg-clean",
   "title": "EverQuest RPG Clean Rules",
   "description": "A fresh EverQuest RPG system with manual-first play and explicit rules provenance.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "url": "https://github.com/Amundi13/eqrpg-clean",
   "manifest": "https://raw.githubusercontent.com/Amundi13/eqrpg-clean/testing/system.json",
   "download": "https://github.com/Amundi13/eqrpg-clean/releases/download/testing/eqrpg-clean.zip",
@@ -13,6 +13,6 @@
   "initiative": "1d20 + @combat.initiative",
   "grid": {"type":1,"distance":5,"units":"ft"},
   "primaryTokenAttribute": "resources.hp",
-  "documentTypes": {"Actor":{"character":{},"npc":{}},"Item":{"equipment":{},"spell":{},"feature":{}}}
+  "documentTypes": {"Actor":{"character":{},"npc":{}},"Item":{"equipment":{},"spell":{},"feature":{},"skill":{}}}
 }
 

@@ -12,4 +12,7 @@
 .eq-clean-body input[name="name"],.eq-clean-body input[name="system.identity.className"],.eq-clean-body input[name="system.identity.race"],.eq-clean-body input[name="system.source"] {width:12rem}
 .eq-clean-body .eq-grid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.75rem; width:100%; align-items:center}
 .eq-clean-body textarea {width:100%; min-height:5rem}
+.eq-clean-body .eq-resource-actions,.eq-clean-body .eq-entry-controls,.eq-clean-body .eq-entry {display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.eq-clean-body .eq-entry {width:100%}
+.eq-clean-body .eq-entry span {flex:1;min-width:12rem}
 

@@ -23,7 +23,7 @@ const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
@@ -34,7 +34,45 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const raceOptions=RACES.map(name=>({name,selected:name===race}));
     const available=SUPPORTED_CLASSES.filter(name=>legalClass(race,name));
     const classOptions=available.map(name=>({name,selected:name===className}));
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,raceOptions,classOptions,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status})),editable:this.isEditable};
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,raceOptions,classOptions,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula})),editable:this.isEditable};
+  }
+  static async createItem(event,button) {
+    const type=this.element.querySelector('[data-entry-type]')?.value;
+    if (!this.isEditable || !new Set(["equipment","spell","feature","skill"]).has(type)) return;
+    const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:`New ${type}`,type}]);
+    item?.sheet.render(true);
+  }
+  static async openItem(event,button) {
+    this.actor.items.get(button.dataset.itemId)?.sheet.render(true);
+  }
+  static async deleteItem(event,button) {
+    const item=this.actor.items.get(button.dataset.itemId);
+    if (!this.isEditable || !item) return;
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Delete entry"},content:`<p>Delete ${Handlebars.escapeExpression(item.name)} from ${Handlebars.escapeExpression(this.actor.name)}?</p>`});
+    if (confirmed && this.actor.items.has(item.id)) await item.delete();
+  }
+  static async rollItem(event,button) {
+    const item=this.actor.items.get(button.dataset.itemId);
+    if (!item?.system.formula?.trim()) return ui.notifications.warn("Open the entry and set a roll formula first.");
+    try {
+      const roll=await new Roll(item.system.formula,this.actor.getRollData()).evaluate();
+      await roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:`${Handlebars.escapeExpression(this.actor.name)}: ${Handlebars.escapeExpression(item.name)} (${item.type}; ${Handlebars.escapeExpression(item.system.status)}; ${Handlebars.escapeExpression(item.system.source||"source not entered")})`});
+    } catch (error) {ui.notifications.error(`Could not roll ${item.name}: check its formula.`);console.error("EQRPG item roll",error);}
+  }
+  static async adjustResource(event,button) {
+    if (!this.isEditable) return;
+    const key=button.dataset.resource;
+    if (!new Set(["hp","mana"]).has(key)) return;
+    const field=this.element.querySelector(`[data-adjust-${key}]`);
+    const input=field?.value?.trim();
+    if (!/^[+-]?\d+$/.test(input??"")) return ui.notifications.warn("Enter a whole signed amount, such as -5 or +3.");
+    const delta=Number(input),resource=this.actor.system.resources[key];
+    if (!Number.isSafeInteger(delta) || delta===0) return ui.notifications.warn("Enter a nonzero whole amount.");
+    const before=resource.value,next=before+delta;
+    if (!Number.isSafeInteger(next) || (key==="mana" && (next<0 || next>resource.max))) return ui.notifications.warn("Mana must stay between zero and its recorded maximum.");
+    await this.actor.update({[`system.resources.${key}.value`]:next});
+    field.value="";
+    await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:`<p>${Handlebars.escapeExpression(this.actor.name)}: ${key.toUpperCase()} ${delta>0?"+":""}${delta} (${before}  ${next}). Manual adjustment; effects and mitigation adjudicated by the GM.</p>`});
   }
   static async recordFirstLevel() {
     const actor=this.actor;
@@ -115,8 +153,8 @@ Hooks.once("init",()=>{
   Handlebars.registerHelper("eqCleanEqual",(a,b)=>a===b);
   const {DocumentSheetConfig}=foundry.applications.apps;
   CONFIG.Actor.dataModels={character:PersonData,npc:PersonData};
-  CONFIG.Item.dataModels={equipment:EntryData,spell:EntryData,feature:EntryData};
+  CONFIG.Item.dataModels={equipment:EntryData,spell:EntryData,feature:EntryData,skill:EntryData};
   DocumentSheetConfig.registerSheet(foundry.documents.Actor,"eqrpg-clean",PersonSheet,{types:["character","npc"],makeDefault:true});
-  DocumentSheetConfig.registerSheet(foundry.documents.Item,"eqrpg-clean",EntrySheet,{types:["equipment","spell","feature"],makeDefault:true});
+  DocumentSheetConfig.registerSheet(foundry.documents.Item,"eqrpg-clean",EntrySheet,{types:["equipment","spell","feature","skill"],makeDefault:true});
 });
 
