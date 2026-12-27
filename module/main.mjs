@@ -2,6 +2,7 @@
 import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel,pointBuySummary} from "./rules.mjs";
 import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS,startingAbilities} from "./races.mjs";
 import {classSpellChoices,reviewedSpell} from "./spells.mjs";
+import {SKILL_NAMES,skillNameFor,skillAbility,skillRollParts} from "./skills.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -19,14 +20,14 @@ class PersonData extends foundry.abstract.TypeDataModel {
   }
 }
 class EntryData extends foundry.abstract.TypeDataModel {
-  static defineSchema() { return {description:new F.StringField({initial:""}),source:new F.StringField({initial:""}),status:new F.StringField({initial:"unverified"}),formula:new F.StringField({initial:""}),quantity:new F.NumberField({integer:true,min:0,initial:1}),spellLevel:new F.NumberField({integer:true,min:1,nullable:true,initial:null}),manaCost:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),spellClass:new F.StringField({initial:""}),spellState:new F.StringField({initial:"reference"})}; }
+  static defineSchema() { return {description:new F.StringField({initial:""}),source:new F.StringField({initial:""}),status:new F.StringField({initial:"unverified"}),formula:new F.StringField({initial:""}),quantity:new F.NumberField({integer:true,min:0,initial:1}),spellLevel:new F.NumberField({integer:true,min:1,nullable:true,initial:null}),manaCost:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),spellClass:new F.StringField({initial:""}),spellState:new F.StringField({initial:"reference"}),skillId:new F.StringField({initial:""}),skillRanks:new F.NumberField({min:0,initial:0}),skillMisc:new F.NumberField({integer:true,initial:0})}; }
 }
 const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 const adjustingResources=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,addSkill:PersonSheet.addSkill,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
@@ -48,7 +49,12 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const earnedBaseSkills=levels.reduce((sum,entry)=>sum+(entry.skillAward??0),0);
     const classLevel=this.actor.system.history.filter(e=>String(e.className).toLowerCase().replace(/[\s-]/g,"")===String(className).toLowerCase().replace(/[\s-]/g,"")).length;
     const spellChoices=classSpellChoices(className,classLevel);
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState})),editable:this.isEditable};
+    const items=this.actor.items.map(i=>{
+      const skill=i.type==="skill"&&i.system.skillId?skillNameFor(i.system.skillId):null;
+      const key=skill?skillAbility(skill,className,this.actor.system.abilities):null;
+      return {id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState,skillAbility:key?.toUpperCase(),skillRanks:i.system.skillRanks,skillMisc:i.system.skillMisc,canRollSkill:!!key};
+    });
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,skillNames:SKILL_NAMES,items,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,editable:this.isEditable};
   }
   static async applyPointBuy() {
     const actor=this.actor;
@@ -83,6 +89,14 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:`New ${type}`,type}]);
     item?.sheet.render(true);
   }
+  static async addSkill() {
+    if (!this.isEditable) return;
+    const name=this.element.querySelector('[data-skill-choice]')?.value;
+    if (!SKILL_NAMES.includes(name)) return ui.notifications.warn("Select a skill first.");
+    if (this.actor.items.some(item=>item.type==="skill" && skillNameFor(item.system.skillId||item.name)===name && item.name===name)) return ui.notifications.warn("That skill is already on this sheet. Add another entry manually for a separate specialty.");
+    const [item]=await this.actor.createEmbeddedDocuments("Item",[{name,type:"skill",system:{skillId:name,skillRanks:0,skillMisc:0,status:"raw",source:"PHB Chapter 4, skill entry; verify class access and training"}}]);
+    item?.sheet.render(true);
+  }
   static async addSpell() {
     if (!this.isEditable || this.actor.type!=="character") return;
     const selected=this.element.querySelector('[data-spell-choice]')?.value;
@@ -107,6 +121,16 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
   static async rollItem(event,button) {
     const item=this.actor.items.get(button.dataset.itemId);
+    if (item?.type==="skill" && item.system.skillId) {
+      const name=item.system.skillId;
+      const parts=skillRollParts(name,this.actor.system.identity.className,this.actor.system.abilities,Number(item.system.skillRanks),Number(item.system.skillMisc));
+      if (parts) {
+        if (parts.score===0) return ui.notifications.warn("A score of 0 has special rules; resolve this check with the GM.");
+        const bonus=abilityModifier(parts.score)+parts.ranks+parts.misc;
+        const roll=await new Roll(`1d20 + ${bonus}`).evaluate();
+        return roll.toMessage({speaker:ChatMessage.getSpeaker({actor:this.actor}),flavor:`${Handlebars.escapeExpression(this.actor.name)}: ${Handlebars.escapeExpression(item.name)} (${parts.ability.toUpperCase()} ${abilityModifier(parts.score)>=0?"+":""}${abilityModifier(parts.score)}, ranks ${parts.ranks}, misc ${parts.misc}; check task/access with GM)`});
+      }
+    }
     if (!item?.system.formula?.trim()) return ui.notifications.warn("Open the entry and set a roll formula first.");
     try {
       const roll=await new Roll(item.system.formula,this.actor.getRollData()).evaluate();
@@ -215,7 +239,12 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 class EntrySheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   static DEFAULT_OPTIONS={classes:["eq-clean","item"],tag:"form",position:{width:550,height:430},form:{submitOnChange:true,closeOnSubmit:false}};
   static PARTS={main:{template:"systems/eqrpg-clean/templates/item.hbs"}};
-  async _prepareContext(options){return {...await super._prepareContext(options),item:this.item,system:this.item.system};}
+  async _prepareContext(options){
+    const selected=this.item.system.skillId?skillNameFor(this.item.system.skillId):null;
+    const actor=this.item.parent?.type==="character"||this.item.parent?.type==="npc"?this.item.parent:null;
+    const ability=selected?skillAbility(selected,actor?.system.identity.className,actor?.system.abilities):null;
+    return {...await super._prepareContext(options),item:this.item,system:this.item.system,skillOptions:SKILL_NAMES.map(name=>({name,selected:name===selected})),skillAbility:ability?.toUpperCase()??"Select skill and assign an actor"};
+  }
 }
 Hooks.once("init",()=>{
   Handlebars.registerHelper("eqCleanEqual",(a,b)=>a===b);
