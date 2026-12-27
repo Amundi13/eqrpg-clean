@@ -20,6 +20,17 @@ export const PERMITTED_CLASSES = Object.freeze({
 export const RACES=Object.keys(PERMITTED_CLASSES);
 export const SUPPORTED_CLASSES=["Druid","Necromancer","Ranger","Shadow Knight","Shaman"];
 
+// PHB printed pp. 31-32, Tables 2-1 and 2-3. Order: STR DEX CON INT WIS CHA.
+export const RACE_ABILITY_ADJUSTMENTS=Object.freeze({
+  "Barbarian":[4,0,2,-2,-2,-2],"Dark Elf":[-2,2,-2,4,0,-2],
+  "Dwarf":[2,0,2,-2,2,-4],"Erudite":[-4,-2,0,6,2,-2],
+  "Gnome":[-4,4,-2,4,-2,0],"Half Elf":[0,2,-2,0,-2,2],
+  "Halfling":[-2,4,0,-2,2,-2],"High Elf":[-4,0,-2,4,4,2],
+  "Human":[0,0,0,0,0,0],"Iksar":[4,2,0,0,2,-4],
+  "Ogre":[6,-2,4,-4,-2,-4],"Troll":[4,0,6,-4,-2,-6],
+  "Vah Shir":[2,0,0,-2,0,0],"Wood Elf":[-2,4,-2,0,2,0]
+});
+
 export function legalClass(race,className) {
   return (PERMITTED_CLASSES[race]??[]).includes(className);
 }

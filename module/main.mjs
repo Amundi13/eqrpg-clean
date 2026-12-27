@@ -1,6 +1,6 @@
 // This package deliberately does not import the previous eqrpg system.
-import {abilityModifier,classReferenceAt,progressionForHistory} from "./rules.mjs";
-import {RACES,SUPPORTED_CLASSES,legalClass} from "./races.mjs";
+import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel} from "./rules.mjs";
+import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS} from "./races.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -12,7 +12,7 @@ class PersonData extends foundry.abstract.TypeDataModel {
       resources:new F.SchemaField({hp:resource(),mana:resource(),temporaryHp:new F.NumberField({integer:true,min:0,initial:0})}),
       combat:new F.SchemaField({initiative:new F.NumberField({integer:true,initial:0}),attack:new F.NumberField({integer:true,initial:0}),armorClass:new F.NumberField({integer:true,initial:10}),fortitude:new F.NumberField({integer:true,initial:0}),reflex:new F.NumberField({integer:true,initial:0}),will:new F.NumberField({integer:true,initial:0})}),
       notes:new F.StringField({initial:""}),
-      history:new F.ArrayField(new F.SchemaField({className:new F.StringField({initial:""}),originalHpRoll:new F.NumberField({integer:true,min:0,initial:0}),hpGain:new F.NumberField({integer:true,min:0,initial:0}),skillAward:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),trainingComplete:new F.BooleanField({initial:false})}),{initial:[]})
+      history:new F.ArrayField(new F.SchemaField({className:new F.StringField({initial:""}),originalHpRoll:new F.NumberField({integer:true,min:0,initial:0}),hpGain:new F.NumberField({integer:true,min:0,initial:0}),skillAward:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),eligibleInt:new F.NumberField({integer:true,min:1,nullable:true,initial:null}),trainingAward:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),trainingComplete:new F.BooleanField({initial:false})}),{initial:[]})
     };
   }
 }
@@ -28,14 +28,15 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
-    const abilities=Object.entries(this.actor.system.abilities).map(([key,score])=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":""}));
+    const adjustment=RACE_ABILITY_ADJUSTMENTS[this.actor.system.identity.race];
+    const abilities=Object.entries(this.actor.system.abilities).map(([key,score],index)=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":"",racialAdjustment:adjustment?.[index]??0}));
     const classReference=classReferenceAt(this.actor.system.identity.className,Number(this.actor.system.identity.level));
     const progression=progressionForHistory(this.actor.system.history);
     const race=this.actor.system.identity.race, className=this.actor.system.identity.className;
     const raceOptions=RACES.map(name=>({name,selected:name===race}));
     const available=SUPPORTED_CLASSES.filter(name=>legalClass(race,name));
     const classOptions=available.map(name=>({name,selected:name===className}));
-    const levels=this.actor.system.history.map((entry,index)=>({number:index+1,className:entry.className,originalHpRoll:entry.originalHpRoll,hpGain:entry.hpGain,skillAward:entry.skillAward,skillPending:entry.skillAward===null,trainingComplete:entry.trainingComplete}));
+    const levels=this.actor.system.history.map((entry,index)=>({number:index+1,className:entry.className,originalHpRoll:entry.originalHpRoll,hpGain:entry.hpGain,skillAward:entry.skillAward,skillPending:entry.skillAward==null,eligibleInt:entry.eligibleInt,trainingAward:entry.trainingAward,trainingComplete:entry.trainingComplete}));
     const earnedBaseSkills=levels.reduce((sum,entry)=>sum+(entry.skillAward??0),0);
     return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula})),editable:this.isEditable};
   }
@@ -89,16 +90,18 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const hp=actor.system.resources.hp;
     if (hp.value!==0 || hp.max!==0) return ui.notifications.warn("Existing HP is present. Review it with the GM before recording the first level.");
     const con=Number(actor.system.abilities.con);
-    if (con<1) return ui.notifications.warn("Enter an effective Constitution score of at least 1 first.");
+    const intelligence=Number(actor.system.abilities.int);
+    if (con<1 || intelligence<1) return ui.notifications.warn("Enter effective Constitution and Intelligence scores of at least 1 first.");
     const gained=Math.max(1,reference.hitDie+abilityModifier(con));
+    const skills=skillPointsForLevel(reference.name,identity.race,intelligence,true);
     const snapshot=actor._stats?.modifiedTime;
-    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record first character level"},content:`<p>Record ${Handlebars.escapeExpression(reference.name)} level 1 for ${Handlebars.escapeExpression(actor.name)} (${Handlebars.escapeExpression(identity.race)})?</p><p>First hit die: maximum d${reference.hitDie}; Constitution modifier: ${abilityModifier(con)>=0?"+":""}${abilityModifier(con)}; starting HP: <strong>${gained}</strong>.</p><p>Skill award, racial adjustments, mana, and class training remain pending GM review. Confirm only after entering final ability scores and checking race eligibility.</p>`,yes:{label:"Record level 1"},no:{label:"Cancel"}});
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record first character level"},content:`<p>Record ${Handlebars.escapeExpression(reference.name)} level 1 for ${Handlebars.escapeExpression(actor.name)} (${Handlebars.escapeExpression(identity.race)})?</p><p>First hit die: maximum d${reference.hitDie}; Constitution modifier: ${abilityModifier(con)>=0?"+":""}${abilityModifier(con)}; starting HP: <strong>${gained}</strong>.</p><p>Starting skill points: (${reference.skillBase} + INT modifier ${abilityModifier(intelligence)}) x 4, minimum 1 before quadrupling; racial extra ${skills.racialExtra}; total <strong>${skills.total}</strong>. Earn 5 training points.</p><p>Confirm only after checking that entered scores already include racial adjustments. Skill spending, mana and class abilities still require GM review and training.</p>`,yes:{label:"Record level 1"},no:{label:"Cancel"}});
     if (!confirmed) return;
     if (actor.system.history.length || actor._stats?.modifiedTime!==snapshot) return ui.notifications.warn("Character changed while confirmation was open. Review and try again.");
     recordingFirstLevel.add(actor.id);
     try {
-      await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:null,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
-      ui.notifications.info(`${actor.name}: first level recorded; skill and training awards remain pending.`);
+      await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:skills.total,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
+      ui.notifications.info(`${actor.name}: first level recorded; skill and training spending remain pending.`);
     } finally {recordingFirstLevel.delete(actor.id);}
   }
   static async recordNextLevel() {
@@ -119,13 +122,14 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const die=await new Roll(`1d${reference.hitDie}`).evaluate();
       await die.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor:`${actor.name}: ${reference.name} level ${classLevel} original HP die (PHB 50)`});
       const gained=Math.max(1,die.total+abilityModifier(con));
-      const skillAward=Math.max(1,reference.skillBase+abilityModifier(intelligence));
+      const skills=skillPointsForLevel(reference.name,actor.system.identity.race,intelligence);
+      const skillAward=skills.total;
       const next=progressionForHistory([...history,{className:reference.name}]);
       if (!next) return ui.notifications.warn("Unable to calculate this class progression.");
-      const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record character level"},content:`<p>${Handlebars.escapeExpression(actor.name)}: ${Handlebars.escapeExpression(reference.name)} ${classLevel} (character level ${next.level}).</p><p>HP die ${die.total} + CON ${abilityModifier(con)} = <strong>+${gained} HP</strong>. Current HP ${hp.value}  ${hp.value+gained}; maximum ${hp.max}  ${hp.max+gained}.</p><p>Base BAB ${current.bab}  ${next.bab}; Fort ${current.fort}  ${next.fort}; Ref ${current.reflex}  ${next.reflex}; Will ${current.will}  ${next.will}.</p><p>Earn ${skillAward} base skill points using current effective INT ${intelligence}; racial extras and spending await GM review and training. Confirm only if this character is alive and conscious and the GM has checked class eligibility and any outstanding effects.</p>`,yes:{label:"Record level"},no:{label:"Cancel"}});
+      const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record character level"},content:`<p>${Handlebars.escapeExpression(actor.name)}: ${Handlebars.escapeExpression(reference.name)} ${classLevel} (character level ${next.level}).</p><p>HP die ${die.total} + CON ${abilityModifier(con)} = <strong>+${gained} HP</strong>. Current HP ${hp.value}  ${hp.value+gained}; maximum ${hp.max}  ${hp.max+gained}.</p><p>Base BAB ${current.bab}  ${next.bab}; Fort ${current.fort}  ${next.fort}; Ref ${current.reflex}  ${next.reflex}; Will ${current.will}  ${next.will}.</p><p>Skill award ${skillAward} (${skills.classPoints} class + ${skills.racialExtra} racial) and 5 training points. PHB p. 105 uses eligible INT held for most of the previous level, excluding spell and item bonuses. Confirm that ${intelligence} meets that rule; if it does not, cancel and leave the award for GM adjudication.</p><p>Confirm only if alive and conscious and the GM checked class eligibility and outstanding effects.</p>`,yes:{label:"Record level"},no:{label:"Cancel"}});
       if (!confirmed) return;
       if (actor._stats?.modifiedTime!==snapshot || actor.system.history.length!==history.length) return ui.notifications.warn("Character changed during advancement. Review and try again.");
-      await actor.update({"system.history":[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":next.level,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":hp.value+gained,"system.resources.hp.max":hp.max+gained});
+      await actor.update({"system.history":[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":next.level,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":hp.value+gained,"system.resources.hp.max":hp.max+gained});
       ui.notifications.info(`${actor.name}: level ${next.level} recorded. Skill spending and training remain pending.`);
     } finally {recordingFirstLevel.delete(actor.id);}
   }

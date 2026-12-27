@@ -6,6 +6,16 @@ export function abilityModifier(score) {
 
 import {CLASS_TABLES} from "./class-tables.mjs";
 
+// PHB printed p. 105, Table 4-1 and racial traits pp. 38, 41.
+// This records earned points; rank purchases and training are separate.
+export function skillPointsForLevel(className,race,effectiveInt,firstCharacterLevel=false) {
+  const reference=classReferenceAt(className,1);
+  if (!reference || !Number.isInteger(effectiveInt) || effectiveInt<1) return null;
+  const classPoints=Math.max(1,reference.skillBase+abilityModifier(effectiveInt));
+  const racialExtra=firstCharacterLevel?(race==="Human"||race==="Half Elf"?4:0):(race==="Human"?1:0);
+  return {classPoints:firstCharacterLevel?4*classPoints:classPoints,racialExtra,total:(firstCharacterLevel?4*classPoints:classPoints)+racialExtra};
+}
+
 export function classReferenceAt(name, level) {
   const key=String(name??"").toLowerCase().replace(/[\s-]/g,"");
   const reference=CLASS_TABLES[key];

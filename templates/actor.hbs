@@ -18,11 +18,11 @@
   </fieldset>
   {{/if}}
   {{#if progression}}<p>Recorded base progression: level {{progression.level}}, BAB +{{progression.bab}}, Fort +{{progression.fort}}, Ref +{{progression.reflex}}, Will +{{progression.will}}.</p>{{/if}}
-  {{#if levels.length}}<fieldset class="eq-history"><legend>Advancement record</legend><small>Earned base skill awards: {{earnedBaseSkills}}; first-level award and racial additions may still need review. Spending is not tracked yet.</small>
-    {{#each levels}}<div>Level {{this.number}}: {{this.className}}; original HD {{this.originalHpRoll}}; HP gained {{this.hpGain}}; base skill award {{#if this.skillPending}}pending{{else}}{{this.skillAward}}{{/if}}; training {{#if this.trainingComplete}}recorded complete{{else}}pending{{/if}}</div>{{/each}}
+  {{#if levels.length}}<fieldset class="eq-history"><legend>Advancement record</legend><small>Recorded skill points earned: {{earnedBaseSkills}}. Spending and missing historical awards need GM review.</small>
+    {{#each levels}}<div>Level {{this.number}}: {{this.className}}; original HD {{this.originalHpRoll}}; HP gained {{this.hpGain}}; skill points {{#if this.skillPending}}pending{{else}}{{this.skillAward}}{{/if}}; eligible INT {{#if this.eligibleInt}}{{this.eligibleInt}}{{else}}unknown{{/if}}; training points earned {{#if this.trainingAward}}{{this.trainingAward}}{{else}}unrecorded{{/if}}; training {{#if this.trainingComplete}}recorded complete{{else}}pending{{/if}}</div>{{/each}}
   </fieldset>{{/if}}
-  <fieldset><legend>Abilities (PHB 27)</legend><div class="eq-grid">
-    {{#each abilities}}<label>{{this.key}} <input type="number" min="0" name="system.abilities.{{this.key}}" value="{{this.score}}"><span title="Derived modifier">{{this.sign}}{{this.modifier}}</span><button type="button" data-action="rollAbility" data-ability="{{this.key}}" title="Roll ability check">Roll</button></label>{{/each}}
+  <fieldset><legend>Effective abilities (PHB 27)</legend><small>Race adjustments (PHB 31-32) are shown for reference. Enter the final score with the adjustment included once.</small><div class="eq-grid">
+    {{#each abilities}}<label>{{this.key}} <input type="number" min="0" name="system.abilities.{{this.key}}" value="{{this.score}}"><span title="Derived modifier">{{this.sign}}{{this.modifier}}</span><small title="Racial adjustment to base score">Race {{this.racialAdjustment}}</small><button type="button" data-action="rollAbility" data-ability="{{this.key}}" title="Roll ability check">Roll</button></label>{{/each}}
   </div></fieldset>
   <fieldset><legend>Resources (manual)</legend><div class="eq-grid">
     <label>HP <input type="number" name="system.resources.hp.value" value="{{system.resources.hp.value}}"></label>
