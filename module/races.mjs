@@ -31,6 +31,12 @@ export const RACE_ABILITY_ADJUSTMENTS=Object.freeze({
   "Vah Shir":[2,0,0,-2,0,0],"Wood Elf":[-2,4,-2,0,2,0]
 });
 
+export function startingAbilities(base,race) {
+  const adjustment=RACE_ABILITY_ADJUSTMENTS[race];
+  if (!adjustment) return null;
+  return Object.fromEntries(["str","dex","con","int","wis","cha"].map((key,index)=>[key,Number(base[key])+adjustment[index]]));
+}
+
 export function legalClass(race,className) {
   return (PERMITTED_CLASSES[race]??[]).includes(className);
 }

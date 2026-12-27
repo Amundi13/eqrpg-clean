@@ -4,6 +4,21 @@ export function abilityModifier(score) {
   return Math.floor((score - 10) / 2);
 }
 
+// PHB printed p. 26, Table 1-1: 27 points, purchased scores up to 18.
+export function pointBuyCost(score) {
+  if (!Number.isInteger(score) || score<1 || score>18) return null;
+  if (score<=8) return 0;
+  return score<=16?score-8:score===17?10:12;
+}
+
+export function pointBuySummary(scores) {
+  const keys=["str","dex","con","int","wis","cha"];
+  const costs=keys.map(key=>pointBuyCost(scores?.[key]));
+  if (costs.some(cost=>cost===null)) return null;
+  const spent=costs.reduce((a,b)=>a+b,0);
+  return {spent,remaining:27-spent,valid:spent<=27};
+}
+
 import {CLASS_TABLES} from "./class-tables.mjs";
 
 // PHB printed p. 105, Table 4-1 and racial traits pp. 38, 41.

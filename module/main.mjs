@@ -1,6 +1,6 @@
 // This package deliberately does not import the previous eqrpg system.
-import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel} from "./rules.mjs";
-import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS} from "./races.mjs";
+import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel,pointBuySummary} from "./rules.mjs";
+import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS,startingAbilities} from "./races.mjs";
 import {classSpellChoices,reviewedSpell} from "./spells.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
@@ -8,8 +8,9 @@ class PersonData extends foundry.abstract.TypeDataModel {
     const score = () => new F.NumberField({integer:true, initial:10, min:0});
     const resource = () => new F.SchemaField({value:new F.NumberField({integer:true,initial:0}),max:new F.NumberField({integer:true,initial:0,min:0})});
     return {
-      identity:new F.SchemaField({race:new F.StringField({initial:""}),className:new F.StringField({initial:""}),level:new F.NumberField({integer:true,min:1,initial:1}),rulesVersion:new F.StringField({initial:"manual-v1"})}),
+      identity:new F.SchemaField({race:new F.StringField({initial:""}),className:new F.StringField({initial:""}),level:new F.NumberField({integer:true,min:1,initial:1}),rulesVersion:new F.StringField({initial:"point-buy-v1"})}),
       abilities:new F.SchemaField({str:score(),dex:score(),con:score(),int:score(),wis:score(),cha:score()}),
+      creation:new F.SchemaField({base:new F.SchemaField({str:new F.NumberField({integer:true,min:1,max:18,initial:8}),dex:new F.NumberField({integer:true,min:1,max:18,initial:8}),con:new F.NumberField({integer:true,min:1,max:18,initial:8}),int:new F.NumberField({integer:true,min:1,max:18,initial:8}),wis:new F.NumberField({integer:true,min:1,max:18,initial:8}),cha:new F.NumberField({integer:true,min:1,max:18,initial:8})})}),
       resources:new F.SchemaField({hp:resource(),mana:resource(),temporaryHp:new F.NumberField({integer:true,min:0,initial:0})}),
       combat:new F.SchemaField({initiative:new F.NumberField({integer:true,initial:0}),attack:new F.NumberField({integer:true,initial:0}),armorClass:new F.NumberField({integer:true,initial:10}),fortitude:new F.NumberField({integer:true,initial:0}),reflex:new F.NumberField({integer:true,initial:0}),will:new F.NumberField({integer:true,initial:0})}),
       notes:new F.StringField({initial:""}),
@@ -25,15 +26,21 @@ const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 const adjustingResources=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
-    const adjustment=RACE_ABILITY_ADJUSTMENTS[this.actor.system.identity.race];
-    const abilities=Object.entries(this.actor.system.abilities).map(([key,score],index)=>({key,score,modifier:abilityModifier(score),sign:abilityModifier(score)>=0?"+":"",racialAdjustment:adjustment?.[index]??0}));
+    const race=this.actor.system.identity.race, className=this.actor.system.identity.className;
+    const isPointBuy=this.actor.type==="character" && this.actor.system.identity.rulesVersion.startsWith("point-buy");
+    const adjustment=RACE_ABILITY_ADJUSTMENTS[race];
+    const pointBuy=pointBuySummary(this.actor.system.creation.base);
+    const abilities=Object.entries(this.actor.system.abilities).map(([key,storedScore],index)=>{
+      const base=this.actor.system.creation.base[key];
+      const score=isPointBuy?base+(adjustment?.[index]??0):storedScore;
+      return {key,score,base,modifier:abilityModifier(Math.max(0,score)),sign:abilityModifier(Math.max(0,score))>=0?"+":"",racialAdjustment:adjustment?.[index]??0};
+    });
     const classReference=classReferenceAt(this.actor.system.identity.className,Number(this.actor.system.identity.level));
     const progression=progressionForHistory(this.actor.system.history);
-    const race=this.actor.system.identity.race, className=this.actor.system.identity.className;
     const raceOptions=RACES.map(name=>({name,selected:name===race}));
     const available=SUPPORTED_CLASSES.filter(name=>legalClass(race,name));
     const classOptions=available.map(name=>({name,selected:name===className}));
@@ -41,7 +48,34 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const earnedBaseSkills=levels.reduce((sum,entry)=>sum+(entry.skillAward??0),0);
     const classLevel=this.actor.system.history.filter(e=>String(e.className).toLowerCase().replace(/[\s-]/g,"")===String(className).toLowerCase().replace(/[\s-]/g,"")).length;
     const spellChoices=classSpellChoices(className,classLevel);
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState})),editable:this.isEditable};
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState})),editable:this.isEditable};
+  }
+  static async applyPointBuy() {
+    const actor=this.actor;
+    if (actor.type!=="character" || !this.isEditable || actor.system.history.length || !actor.system.identity.rulesVersion.startsWith("point-buy")) return;
+    const race=this.element.querySelector('[data-race-choice]')?.value;
+    if (!RACES.includes(race)) return ui.notifications.warn("Choose a playable race first.");
+    const base={};
+    for (const key of ["str","dex","con","int","wis","cha"]) {
+      const value=this.element.querySelector(`[data-base-score="${key}"]`)?.value;
+      if (!/^(0|[1-9]\d*)$/.test(value??"")) return ui.notifications.warn("Enter whole purchased scores from 1 to 18.");
+      base[key]=Number(value);
+    }
+    const budget=pointBuySummary(base);
+    if (!budget?.valid) return ui.notifications.warn("Purchased scores must be at most 18 and use no more than 27 points (PHB 26).");
+    const effective=startingAbilities(base,race);
+    if (Object.values(effective).some(score=>score<0)) return ui.notifications.warn("The selected base and racial adjustments would produce a negative score.");
+    const className=actor.system.identity.className;
+    await actor.update({"system.identity.race":race,"system.identity.className":legalClass(race,className)?className:"","system.creation.base":base,"system.abilities":effective});
+    ui.notifications.info(`${actor.name}: ${budget.spent}/27 points spent; ${budget.remaining} remain. Racial adjustments applied once.`);
+  }
+  static async startPointBuy() {
+    const actor=this.actor;
+    if (actor.type!=="character" || !this.isEditable || actor.system.history.length || actor.system.identity.rulesVersion.startsWith("point-buy")) return;
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Start PHB point buy"},content:"<p>Start a new 27-point purchase for this unfinished character? This replaces the existing manually entered ability scores with purchased scores of 8. Existing recorded levels cannot use this conversion.</p>"});
+    if (!confirmed || actor.system.history.length) return;
+    const base=Object.fromEntries(["str","dex","con","int","wis","cha"].map(key=>[key,8]));
+    await actor.update({"system.identity.rulesVersion":"point-buy-v1","system.creation.base":base,"system.abilities":startingAbilities(base,actor.system.identity.race)??base});
   }
   static async createItem(event,button) {
     const type=this.element.querySelector('[data-entry-type]')?.value;
@@ -101,8 +135,14 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const actor=this.actor;
     if (actor.type!=="character" || !actor.isOwner || actor.system.history.length || recordingFirstLevel.has(actor.id)) return ui.notifications.warn("First level has already been recorded or cannot be edited.");
     const identity=actor.system.identity;
+    const pointBuy=identity.rulesVersion.startsWith("point-buy");
     const reference=classReferenceAt(identity.className,1);
     if (!reference || !legalClass(identity.race,reference.name)) return ui.notifications.warn("Select a permitted race and class combination before recording the first level (PHB 31).");
+    if (pointBuy) {
+      const budget=pointBuySummary(actor.system.creation.base);
+      const expected=startingAbilities(actor.system.creation.base,identity.race);
+      if (!budget?.valid || budget.remaining!==0 || !expected || Object.entries(expected).some(([key,score])=>score!==actor.system.abilities[key])) return ui.notifications.warn("Apply exactly 27 purchased points and racial adjustments before recording level 1.");
+    }
     const hp=actor.system.resources.hp;
     if (hp.value!==0 || hp.max!==0) return ui.notifications.warn("Existing HP is present. Review it with the GM before recording the first level.");
     const con=Number(actor.system.abilities.con);
@@ -116,7 +156,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (actor.system.history.length || actor._stats?.modifiedTime!==snapshot) return ui.notifications.warn("Character changed while confirmation was open. Review and try again.");
     recordingFirstLevel.add(actor.id);
     try {
-      await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:skills.total,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
+      await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:skills.total,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":pointBuy?"point-buy-recorded-v1":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
       ui.notifications.info(`${actor.name}: first level recorded; skill and training spending remain pending.`);
     } finally {recordingFirstLevel.delete(actor.id);}
   }
@@ -145,14 +185,16 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record character level"},content:`<p>${Handlebars.escapeExpression(actor.name)}: ${Handlebars.escapeExpression(reference.name)} ${classLevel} (character level ${next.level}).</p><p>HP die ${die.total} + CON ${abilityModifier(con)} = <strong>+${gained} HP</strong>. Current HP ${hp.value}  ${hp.value+gained}; maximum ${hp.max}  ${hp.max+gained}.</p><p>Base BAB ${current.bab}  ${next.bab}; Fort ${current.fort}  ${next.fort}; Ref ${current.reflex}  ${next.reflex}; Will ${current.will}  ${next.will}.</p><p>Skill award ${skillAward} (${skills.classPoints} class + ${skills.racialExtra} racial) and 5 training points. PHB p. 105 uses eligible INT held for most of the previous level, excluding spell and item bonuses. Confirm that ${intelligence} meets that rule; if it does not, cancel and leave the award for GM adjudication.</p><p>Confirm only if alive and conscious and the GM checked class eligibility and outstanding effects.</p>`,yes:{label:"Record level"},no:{label:"Cancel"}});
       if (!confirmed) return;
       if (actor._stats?.modifiedTime!==snapshot || actor.system.history.length!==history.length) return ui.notifications.warn("Character changed during advancement. Review and try again.");
-      await actor.update({"system.history":[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":next.level,"system.identity.rulesVersion":"recorded-v1","system.resources.hp.value":hp.value+gained,"system.resources.hp.max":hp.max+gained});
+      await actor.update({"system.history":[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":next.level,"system.identity.rulesVersion":actor.system.identity.rulesVersion.startsWith("point-buy")?"point-buy-recorded-v1":"recorded-v1","system.resources.hp.value":hp.value+gained,"system.resources.hp.max":hp.max+gained});
       ui.notifications.info(`${actor.name}: level ${next.level} recorded. Skill spending and training remain pending.`);
     } finally {recordingFirstLevel.delete(actor.id);}
   }
   static async rollAbility(event,button) {
     const key=button.dataset.ability;
     if (!new Set(["str","dex","con","int","wis","cha"]).has(key)) return;
-    const score=Number(this.actor.system.abilities[key]);
+    const actor=this.actor;
+    const effective=actor.type==="character"&&actor.system.identity.rulesVersion.startsWith("point-buy")?startingAbilities(actor.system.creation.base,actor.system.identity.race):null;
+    const score=Number(effective?.[key]??(actor.type==="character"&&actor.system.identity.rulesVersion.startsWith("point-buy")?actor.system.creation.base[key]:actor.system.abilities[key]));
     if (score===0) return ui.notifications.warn("A score of 0 has special rules; resolve this check with the GM.");
     const bonus=abilityModifier(score);
     const roll=await new Roll(`1d20 + ${bonus}`).evaluate();
