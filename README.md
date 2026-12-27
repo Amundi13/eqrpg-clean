@@ -31,4 +31,12 @@ Open **EQ RPG Weapons and Gear** in Foundry's Compendium sidebar to browse 78 PH
 
 The pack is generated from `module/equipment-catalog.mjs` with `node scripts/build-equipment-pack.mjs` using the local Foundry application's `classic-level` package. Set `FOUNDRY_APP` to the Foundry app folder when it is installed elsewhere. The distributed LevelDB pack is committed so installations need no build step.
 
+## Level progression and spell casting (0.9.4)
+
+Recorded class levels now derive base attack, melee and ranged attack totals, Fortitude, Reflex, Will and initiative from the PHB class tables and the correct abilities. The **Other** fields accept gear, buffs and situational modifiers. Existing recorded characters are converted once by a GM when the world loads: a nonzero old manual total stays the same initially and then scales with future levels. AC remains manually entered. Level-up continues to record HP, earned skill points, training points and class features as a reference.
+
+Dedicated caster maximum mana increases on level-up without refilling current mana. A hybrid's initial mana pool waits until its fifth class level is marked trained; the training button is in **Advancement and class record**. The single mana field cannot safely represent simultaneous arcane and divine pools; those multiclass characters need GM accounting.
+
+An actor's spell entry has a **Cast** action. It checks recorded class and spell level, trained hybrid access, learned/prepared record state and mana, then confirms the cast, spends mana once and rolls the entered effect dice. The chat result records the target name, resource change and effect notes. Target HP, spell resistance, saving throws, duration, recast, interruption, components and conditions remain GM resolved. Minor Healing, Minor Shielding and Lifetap have PHB reviewed mana and effect notes. Other spell names and levels remain a provisional lookup from the prior project; enter and verify cost, effect and other details from the PHB before changing their record state or casting. This is a manual casting workflow for the wider catalog, not exhaustive automation or verification of every spell.
+
 

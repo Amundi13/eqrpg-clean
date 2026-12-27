@@ -14,4 +14,12 @@ Use a disposable world with the testing manifest. Record results and any console
 9. First-level HP regression: on a new Human Druid with effective CON 14, record level 1 and confirm HP becomes 10/10 (max d8 +2). On a disposable actor with 4/12 HP entered manually before recording, the confirmation must show that 4/12 will become 10/10; cancel must leave 4/12 untouched, and confirm must replace it once. Reopening must not add the HP again.
 
 Known gaps for complete five-class acceptance: creation budgets/skills/feats, mana and training, legal named spell catalogue, equipment totals, attack resolution, actions of opportunity, effects and pet rules, XP, and GM corrections. The detailed scenarios remain in `output/five-class-build-readiness/Acceptance-Journeys.md` in the project research workspace.
+# 0.9.4 progression and spells
+
+1. Open a recorded Druid with STR 16, DEX 14, CON 14, WIS 16. At level 1, expect melee +3, ranged +2, Fortitude +3, Reflex +2, Will +5, initiative +2. Record Druid level 2; expect melee +4, Fortitude +4, Will +6. Other bonuses must stay unchanged.
+2. On a preexisting recorded character, check that prior nonzero manual totals are preserved after the GM loads the world. Level once and confirm only the class-table increment changes.
+3. A dedicated caster's maximum mana should rise with level; current mana must not refill. At Ranger or Shadow Knight level 5, mark that class level's training complete to unlock the initial mana pool.
+4. Add Minor Healing, mark it learned/prepared after GM review, set mana to at least 2, then Cast. Confirm the 1d10 roll, mana debit and chat record. Cancel a second attempt and confirm no debit. An unverified spell needs its actual cost and effect entered first.
+5. Try a spell recorded as reference, an insufficient-mana cast, and an untrained level 5 hybrid. Each must refuse to spend mana.
+
 

@@ -1,8 +1,10 @@
 // This package deliberately does not import the previous eqrpg system.
 import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel,pointBuySummary,firstLevelHitPoints} from "./rules.mjs";
 import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS,startingAbilities} from "./races.mjs";
-import {classSpellChoices,reviewedSpell} from "./spells.mjs";
+import {classSpellChoices,reviewedSpell,maximumSpellLevel} from "./spells.mjs";
 import {SKILL_NAMES,skillNameFor,skillAbility,skillRollParts} from "./skills.mjs";
+import {derivedCombat,legacyCombatOther} from "./combat.mjs";
+import {manaCapacity} from "./mana.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -13,7 +15,7 @@ class PersonData extends foundry.abstract.TypeDataModel {
       abilities:new F.SchemaField({str:score(),dex:score(),con:score(),int:score(),wis:score(),cha:score()}),
       creation:new F.SchemaField({base:new F.SchemaField({str:new F.NumberField({integer:true,min:1,max:18,initial:8}),dex:new F.NumberField({integer:true,min:1,max:18,initial:8}),con:new F.NumberField({integer:true,min:1,max:18,initial:8}),int:new F.NumberField({integer:true,min:1,max:18,initial:8}),wis:new F.NumberField({integer:true,min:1,max:18,initial:8}),cha:new F.NumberField({integer:true,min:1,max:18,initial:8})})}),
       resources:new F.SchemaField({hp:resource(),mana:resource(),temporaryHp:new F.NumberField({integer:true,min:0,initial:0})}),
-      combat:new F.SchemaField({initiative:new F.NumberField({integer:true,initial:0}),attack:new F.NumberField({integer:true,initial:0}),armorClass:new F.NumberField({integer:true,initial:10}),fortitude:new F.NumberField({integer:true,initial:0}),reflex:new F.NumberField({integer:true,initial:0}),will:new F.NumberField({integer:true,initial:0})}),
+      combat:new F.SchemaField({initiative:new F.NumberField({integer:true,initial:0}),attack:new F.NumberField({integer:true,initial:0}),armorClass:new F.NumberField({integer:true,initial:10}),fortitude:new F.NumberField({integer:true,initial:0}),reflex:new F.NumberField({integer:true,initial:0}),will:new F.NumberField({integer:true,initial:0}),derivedVersion:new F.NumberField({integer:true,initial:0}),other:new F.SchemaField({attack:new F.NumberField({integer:true,initial:0}),ranged:new F.NumberField({integer:true,initial:0}),fortitude:new F.NumberField({integer:true,initial:0}),reflex:new F.NumberField({integer:true,initial:0}),will:new F.NumberField({integer:true,initial:0}),initiative:new F.NumberField({integer:true,initial:0})})}),
       notes:new F.StringField({initial:""}),
       history:new F.ArrayField(new F.SchemaField({className:new F.StringField({initial:""}),originalHpRoll:new F.NumberField({integer:true,min:0,initial:0}),hpGain:new F.NumberField({integer:true,min:0,initial:0}),skillAward:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),eligibleInt:new F.NumberField({integer:true,min:1,nullable:true,initial:null}),trainingAward:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),trainingComplete:new F.BooleanField({initial:false})}),{initial:[]})
     };
@@ -26,8 +28,9 @@ const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 const adjustingResources=new Set();
+const castingSpells=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:990,height:820},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addEquipment:PersonSheet.addEquipment,addSpell:PersonSheet.addSpell,addSkill:PersonSheet.addSkill,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:990,height:820},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,markTraining:PersonSheet.markTraining,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addEquipment:PersonSheet.addEquipment,addSpell:PersonSheet.addSpell,castSpell:PersonSheet.castSpell,addSkill:PersonSheet.addSkill,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   _onRender(context,options) {
@@ -47,6 +50,8 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     });
     const classReference=classReferenceAt(this.actor.system.identity.className,Number(this.actor.system.identity.level));
     const progression=progressionForHistory(this.actor.system.history);
+    const manaReference=manaCapacity(this.actor.system.history,this.actor.system.abilities);
+    const derived=progression?derivedCombat(this.actor.system.history,this.actor.system.abilities,this.actor.system.combat.derivedVersion?this.actor.system.combat.other:legacyCombatOther(this.actor.system.history,this.actor.system.abilities,this.actor.system.combat)):null;
     const raceOptions=RACES.map(name=>({name,selected:name===race}));
     const available=SUPPORTED_CLASSES.filter(name=>legalClass(race,name));
     const classOptions=available.map(name=>({name,selected:name===className}));
@@ -57,7 +62,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const items=this.actor.items.map(i=>{
       const skill=i.type==="skill"&&i.system.skillId?skillNameFor(i.system.skillId):null;
       const key=skill?skillAbility(skill,className,this.actor.system.abilities):null;
-      return {id:i.id,name:i.name,type:i.type,status:i.system.status,category:i.system.category,damage:i.system.damage,acBonus:i.system.acBonus,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState,skillAbility:key?.toUpperCase(),skillRanks:i.system.skillRanks,skillMisc:i.system.skillMisc,canRollSkill:!!key};
+      return {id:i.id,name:i.name,type:i.type,status:i.system.status,category:i.system.category,damage:i.system.damage,acBonus:i.system.acBonus,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState,manaCost:i.system.manaCost,skillAbility:key?.toUpperCase(),skillRanks:i.system.skillRanks,skillMisc:i.system.skillMisc,canRollSkill:!!key};
     });
     const equipmentPack=game.packs.get("eqrpg-clean.equipment");
     let equipmentChoices=[];
@@ -67,7 +72,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
         equipmentChoices=index.map(entry=>({id:entry._id,name:entry.name,category:entry.system?.category??"gear"})).sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
       } catch(error) {console.error("EQRPG equipment index",error);}
     }
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,physicalAbilities:abilities.slice(0,3),mentalAbilities:abilities.slice(3),isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,skillNames:SKILL_NAMES,items,equipmentChoices,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,editable:this.isEditable};
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,physicalAbilities:abilities.slice(0,3),mentalAbilities:abilities.slice(3),isPointBuy,pointBuy,classReference,progression,derived,manaReference,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,skillNames:SKILL_NAMES,items,equipmentChoices,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,editable:this.isEditable};
   }
   static async applyPointBuy() {
     const actor=this.actor;
@@ -134,11 +139,47 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!spell) return ui.notifications.warn("This class level does not offer that spell. Reopen the sheet and try again.");
     if (this.actor.items.some(i=>i.type==="spell" && i.name===spell.name && i.system.spellLevel===spell.level)) return ui.notifications.warn("That spell is already on this sheet.");
     const reviewed=reviewedSpell(className,spell.name,spell.level);
-    const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:spell.name,type:"spell",system:{spellLevel:spell.level,manaCost:reviewed?.mana??null,spellClass:className,spellState:"reference",status:"unverified",source:reviewed?.source??"PHB: verify spell entry and class level",description:reviewed?"Identity and mana cost reviewed against the cited source. Confirm learning, preparation, training and the full spell effect with the PHB before casting.":"Name and class-level lookup from earlier project. Verify against the PHB; enter mana, effect and casting details manually."}}]);
+    const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:spell.name,type:"spell",system:{spellLevel:spell.level,manaCost:reviewed?.mana??null,formula:reviewed?.formula??"",spellClass:className,spellState:"reference",status:reviewed?"raw":"unverified",source:reviewed?.source??"PHB: verify spell entry and class level",description:reviewed?.effect??"Name and class-level lookup from earlier project. Verify against the PHB; enter mana, effect, target, save and casting details manually."}}]);
     item?.sheet.render(true);
   }
   static async openItem(event,button) {
     this.actor.items.get(button.dataset.itemId)?.sheet.render(true);
+  }
+  static async castSpell(event,button) {
+    const actor=this.actor, item=actor.items.get(button.dataset.itemId);
+    if (!this.isEditable || !item || item.type!=="spell" || castingSpells.has(actor.id)) return;
+    const spell=item.system, cost=spell.manaCost;
+    if (spell.spellState==="reference") return ui.notifications.warn("Record this spell as learned or prepared after checking training before casting.");
+    const spellClass=String(spell.spellClass||actor.system.identity.className).toLowerCase().replace(/[\s-]/g,"");
+    const owned=actor.system.history.filter(e=>String(e.className).toLowerCase().replace(/[\s-]/g,"")===spellClass);
+    if (!Number.isInteger(spell.spellLevel) || spell.spellLevel<1 || spell.spellLevel>maximumSpellLevel(spellClass,owned.length)) return ui.notifications.warn("This recorded class level cannot cast that spell level.");
+    if (new Set(["ranger","shadowknight"]).has(spellClass)) {
+      if (owned.length<5 || !owned[4].trainingComplete) return ui.notifications.warn("The hybrid's first spellcasting level must finish training before casting.");
+    }
+    const capacity=manaCapacity(actor.system.history,actor.system.abilities);
+    if (!capacity) return ui.notifications.warn("Multiple mana pools need separate accounting; resolve this cast with the GM.");
+    if (!capacity.maximum) return ui.notifications.warn("This caster has no active mana capacity for this spell.");
+    if (!Number.isInteger(cost) || cost<0) return ui.notifications.warn("Enter a verified mana cost in the spell entry first.");
+    const mana=actor.system.resources.mana;
+    if (mana.value<cost) return ui.notifications.warn(`Not enough mana to cast ${item.name} (${cost} required).`);
+    const snapshot=actor._stats?.modifiedTime;
+    const target=[...game.user.targets].map(t=>t.name).join(", ")||"GM-selected target";
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:`Cast ${item.name}`},content:`<p><strong>${Handlebars.escapeExpression(item.name)}</strong> (level ${spell.spellLevel}, ${cost} mana). Target: ${Handlebars.escapeExpression(target)}.</p><p>${Handlebars.escapeExpression(spell.description||"Resolve the effect with the GM.")}</p><p>${spell.status==="unverified"?"Unverified lookup: confirm class access, cost, effect, save, resistance, components and timing against the PHB.":"Confirm range, timing, components, target defenses, and training."} Target HP and conditions are applied manually.</p><p>Mana ${mana.value}  ${mana.value-cost}.</p>`,yes:{label:"Spend mana and cast"},no:{label:"Cancel"}});
+    if (!confirmed) return;
+    if (actor._stats?.modifiedTime!==snapshot || !actor.items.has(item.id) || actor.system.resources.mana.value<cost) return ui.notifications.warn("The character changed during casting. Review and try again.");
+    castingSpells.add(actor.id);
+    try {
+      let roll=null;
+      if (spell.formula?.trim()) {
+        try {roll=await new Roll(spell.formula,actor.getRollData()).evaluate();}
+        catch(error) {console.error("EQRPG spell formula",error);return ui.notifications.error("Spell formula is invalid. No mana was spent.");}
+      }
+      const before=actor.system.resources.mana.value;
+      await actor.update({"system.resources.mana.value":before-cost});
+      const flavor=`${Handlebars.escapeExpression(actor.name)} casts ${Handlebars.escapeExpression(item.name)} on ${Handlebars.escapeExpression(target)} (mana ${before}  ${before-cost}). ${Handlebars.escapeExpression(spell.description||"GM resolves effect.")} Save, resistance, mitigation, duration and target resources: GM adjudication.`;
+      if (roll) await roll.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor});
+      else await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:`<p>${flavor}</p>`});
+    } finally {castingSpells.delete(actor.id);}
   }
   static async deleteItem(event,button) {
     const item=this.actor.items.get(button.dataset.itemId);
@@ -207,7 +248,11 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (actor.system.history.length || actor._stats?.modifiedTime!==snapshot) return ui.notifications.warn("Character changed while confirmation was open. Reopen the action and review the current values.");
     recordingFirstLevel.add(actor.id);
     try {
-      await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:skills.total,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":pointBuy?"point-buy-recorded-v1":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
+      const first=[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:skills.total,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}];
+      const other=legacyCombatOther(first,actor.system.abilities,actor.system.combat);
+      const capacity=manaCapacity(first,actor.system.abilities);
+      const freshPool=capacity?.maximum>0 && actor.system.resources.mana.max===0;
+      await actor.update({"system.history":first,"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":pointBuy?"point-buy-recorded-v1":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained,"system.resources.mana.max":freshPool?capacity.maximum:actor.system.resources.mana.max,"system.resources.mana.value":freshPool?capacity.maximum:actor.system.resources.mana.value,"system.combat.derivedVersion":1,"system.combat.other":other});
       ui.notifications.info(`${actor.name}: first level recorded; skill and training spending remain pending.`);
     } finally {recordingFirstLevel.delete(actor.id);}
   }
@@ -236,9 +281,25 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record character level"},content:`<p>${Handlebars.escapeExpression(actor.name)}: ${Handlebars.escapeExpression(reference.name)} ${classLevel} (character level ${next.level}).</p><p>HP die ${die.total} + CON ${abilityModifier(con)} = <strong>+${gained} HP</strong>. Current HP ${hp.value}  ${hp.value+gained}; maximum ${hp.max}  ${hp.max+gained}.</p><p>Base BAB ${current.bab}  ${next.bab}; Fort ${current.fort}  ${next.fort}; Ref ${current.reflex}  ${next.reflex}; Will ${current.will}  ${next.will}.</p><p>Skill award ${skillAward} (${skills.classPoints} class + ${skills.racialExtra} racial) and 5 training points. PHB p. 105 uses eligible INT held for most of the previous level, excluding spell and item bonuses. Confirm that ${intelligence} meets that rule; if it does not, cancel and leave the award for GM adjudication.</p><p>Confirm only if alive and conscious and the GM checked class eligibility and outstanding effects.</p>`,yes:{label:"Record level"},no:{label:"Cancel"}});
       if (!confirmed) return;
       if (actor._stats?.modifiedTime!==snapshot || actor.system.history.length!==history.length) return ui.notifications.warn("Character changed during advancement. Review and try again.");
-      await actor.update({"system.history":[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":next.level,"system.identity.rulesVersion":actor.system.identity.rulesVersion.startsWith("point-buy")?"point-buy-recorded-v1":"recorded-v1","system.resources.hp.value":hp.value+gained,"system.resources.hp.max":hp.max+gained});
+      const nextHistory=[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}];
+      const priorMana=manaCapacity(history,actor.system.abilities),nextMana=manaCapacity(nextHistory,actor.system.abilities);
+      const manaDelta=priorMana&&nextMana&&priorMana.pool===nextMana.pool?nextMana.maximum-priorMana.maximum:0;
+      await actor.update({"system.history":nextHistory,"system.identity.className":reference.name,"system.identity.level":next.level,"system.identity.rulesVersion":actor.system.identity.rulesVersion.startsWith("point-buy")?"point-buy-recorded-v1":"recorded-v1","system.resources.hp.value":hp.value+gained,"system.resources.hp.max":hp.max+gained,"system.resources.mana.max":Math.max(0,actor.system.resources.mana.max+manaDelta)});
       ui.notifications.info(`${actor.name}: level ${next.level} recorded. Skill spending and training remain pending.`);
     } finally {recordingFirstLevel.delete(actor.id);}
+  }
+  static async markTraining(event,button) {
+    if (!this.isEditable || this.actor.type!=="character") return;
+    const index=Number(button.dataset.levelIndex),history=this.actor.system.history;
+    if (!Number.isInteger(index)||index<0||index>=history.length||history[index].trainingComplete) return;
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Complete level training"},content:`<p>Mark level ${index+1} training complete for ${Handlebars.escapeExpression(this.actor.name)}? Check the required mentor, time, costs and spell access with the GM first.</p>`});
+    if (!confirmed || history[index].trainingComplete) return;
+    const before=manaCapacity(history,this.actor.system.abilities);
+    const updated=history.map((e,i)=>({...e.toObject?.()??e,trainingComplete:i===index?true:e.trainingComplete}));
+    const after=manaCapacity(updated,this.actor.system.abilities);
+    const increase=before&&after&&before.pool===after.pool?after.maximum-before.maximum:0;
+    await this.actor.update({"system.history":updated,"system.resources.mana.max":this.actor.system.resources.mana.max+increase});
+    ui.notifications.info(`Level ${index+1} training recorded. ${increase? `Maximum mana +${increase}; current mana unchanged.`:"No mana capacity change."}`);
   }
   static async rollAbility(event,button) {
     const key=button.dataset.ability;
@@ -253,10 +314,11 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
   }
   static async roll(event,button) {
     const key=button.dataset.roll;
-    const allowed=new Set(["initiative","attack","fortitude","reflex","will"]);
+    const allowed=new Set(["initiative","attack","ranged","fortitude","reflex","will"]);
     if (!allowed.has(key)) return;
     const actor=this.actor;
-    const bonus=Number(actor.system.combat[key]);
+    const base=derivedCombat(actor.system.history,actor.system.abilities,actor.system.combat.derivedVersion?actor.system.combat.other:legacyCombatOther(actor.system.history,actor.system.abilities,actor.system.combat));
+    const bonus=Number(base?.[key]??actor.system.combat[key]);
     if (!Number.isFinite(bonus)) return ui.notifications.warn("Enter a valid modifier first.");
     const roll=new Roll(`1d20 + ${bonus}`);
     await roll.evaluate();
@@ -280,6 +342,17 @@ Hooks.once("init",()=>{
   CONFIG.Item.dataModels={equipment:EntryData,spell:EntryData,feature:EntryData,skill:EntryData};
   DocumentSheetConfig.registerSheet(foundry.documents.Actor,"eqrpg-clean",PersonSheet,{types:["character","npc"],makeDefault:true});
   DocumentSheetConfig.registerSheet(foundry.documents.Item,"eqrpg-clean",EntrySheet,{types:["equipment","spell","feature","skill"],makeDefault:true});
+});
+
+Hooks.once("ready",async()=>{
+  if (!game.user.isGM) return;
+  for (const actor of game.actors) {
+    if (actor.type!=="character" || !actor.system.history.length || actor.system.combat.derivedVersion) continue;
+    const other=legacyCombatOther(actor.system.history,actor.system.abilities,actor.system.combat);
+    if (!other) continue;
+    try {await actor.update({"system.combat.other":other,"system.combat.derivedVersion":1});}
+    catch(error) {console.error("EQRPG combat conversion",actor.name,error);}
+  }
 });
 
 export {PersonSheet};

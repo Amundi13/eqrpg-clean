@@ -18,7 +18,7 @@ function actorWithHp(value,max) {
   const updates=[];
   const actor={id:`first-${value}-${max}`,type:"character",isOwner:true,name:"Test Druid",_stats:{modifiedTime:1},
     system:{identity:{race:"Human",className:"Druid",level:1,rulesVersion:"manual-v1"},
-      abilities:{str:10,dex:10,con:14,int:10,wis:10,cha:10},history:[],resources:{hp:{value,max}}},
+      abilities:{str:10,dex:10,con:14,int:10,wis:10,cha:10},history:[],resources:{hp:{value,max},mana:{value:0,max:0}},combat:{attack:0,fortitude:0,reflex:0,will:0,initiative:0}},
     update:async data=>{updates.push(data);actor.system.history=data["system.history"];
       actor.system.resources.hp={value:data["system.resources.hp.value"],max:data["system.resources.hp.max"]};}
   };
@@ -60,5 +60,15 @@ test("new point-buy character uses the effective racial CON score",async()=>{
   assert.equal(actor.system.history[0].originalHpRoll,8);
   assert.equal(updates[0]["system.identity.rulesVersion"],"point-buy-recorded-v1");
   assert.equal(firstLevelHitPoints(4,1),1); // minimum per level
+});
+
+test("new dedicated caster records a full starting mana pool",async()=>{
+  const {actor,updates}=actorWithHp(0,0);
+  actor.id="starting-mana";
+  actor.system.abilities.wis=16;
+  confirmed=true;
+  await PersonSheet.recordFirstLevel.call({actor});
+  assert.equal(updates[0]["system.resources.mana.max"],6);
+  assert.equal(updates[0]["system.resources.mana.value"],6);
 });
 
