@@ -13,6 +13,7 @@ jobs:
       - name: Validate system files
         run: |
           node --check module/main.mjs
+          node --test tests/first-level.mjs
           node -e "const f=require('fs');let m=JSON.parse(f.readFileSync('system.json'));for(let p of [...m.esmodules,...m.styles]) if(!f.existsSync(p)) throw Error(p)"
       - name: Package Foundry system
         run: |
@@ -30,3 +31,4 @@ jobs:
           else
             gh release create testing dist/eqrpg-clean.zip --title "Testing build ${{ github.sha }}" --notes "Development test build from testing branch. Do not install in a production world." --prerelease --target "${{ github.sha }}"
           fi
+

@@ -4,6 +4,13 @@ export function abilityModifier(score) {
   return Math.floor((score - 10) / 2);
 }
 
+// PHB printed p. 50; the first character level receives a maximized class HD.
+// OPEN-03B approves the minimum of 1 HP per level after applying CON.
+export function firstLevelHitPoints(hitDie,constitution) {
+  if (!Number.isInteger(hitDie) || hitDie<1 || !Number.isInteger(constitution) || constitution<1) return null;
+  return Math.max(1,hitDie+abilityModifier(constitution));
+}
+
 // PHB printed p. 26, Table 1-1: 27 points, purchased scores up to 18.
 export function pointBuyCost(score) {
   if (!Number.isInteger(score) || score<1 || score>18) return null;

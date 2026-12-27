@@ -1,5 +1,5 @@
 // This package deliberately does not import the previous eqrpg system.
-import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel,pointBuySummary} from "./rules.mjs";
+import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel,pointBuySummary,firstLevelHitPoints} from "./rules.mjs";
 import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS,startingAbilities} from "./races.mjs";
 import {classSpellChoices,reviewedSpell} from "./spells.mjs";
 import {SKILL_NAMES,skillNameFor,skillAbility,skillRollParts} from "./skills.mjs";
@@ -168,16 +168,16 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       if (!budget?.valid || budget.remaining!==0 || !expected || Object.entries(expected).some(([key,score])=>score!==actor.system.abilities[key])) return ui.notifications.warn("Apply exactly 27 purchased points and racial adjustments before recording level 1.");
     }
     const hp=actor.system.resources.hp;
-    if (hp.value!==0 || hp.max!==0) return ui.notifications.warn("Existing HP is present. Review it with the GM before recording the first level.");
     const con=Number(actor.system.abilities.con);
     const intelligence=Number(actor.system.abilities.int);
     if (con<1 || intelligence<1) return ui.notifications.warn("Enter effective Constitution and Intelligence scores of at least 1 first.");
-    const gained=Math.max(1,reference.hitDie+abilityModifier(con));
+    const gained=firstLevelHitPoints(reference.hitDie,con);
     const skills=skillPointsForLevel(reference.name,identity.race,intelligence,true);
     const snapshot=actor._stats?.modifiedTime;
-    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record first character level"},content:`<p>Record ${Handlebars.escapeExpression(reference.name)} level 1 for ${Handlebars.escapeExpression(actor.name)} (${Handlebars.escapeExpression(identity.race)})?</p><p>First hit die: maximum d${reference.hitDie}; Constitution modifier: ${abilityModifier(con)>=0?"+":""}${abilityModifier(con)}; starting HP: <strong>${gained}</strong>.</p><p>Starting skill points: (${reference.skillBase} + INT modifier ${abilityModifier(intelligence)}) x 4, minimum 1 before quadrupling; racial extra ${skills.racialExtra}; total <strong>${skills.total}</strong>. Earn 5 training points.</p><p>Confirm only after checking that entered scores already include racial adjustments. Skill spending, mana and class abilities still require GM review and training.</p>`,yes:{label:"Record level 1"},no:{label:"Cancel"}});
+    const priorHp=hp.value!==0||hp.max!==0?`<p>Existing manually entered HP ${hp.value}/${hp.max} will be replaced with ${gained}/${gained} on confirmation.</p>`:"";
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record first character level"},content:`<p>Record ${Handlebars.escapeExpression(reference.name)} level 1 for ${Handlebars.escapeExpression(actor.name)} (${Handlebars.escapeExpression(identity.race)})?</p><p>First hit die: maximum d${reference.hitDie}; Constitution modifier: ${abilityModifier(con)>=0?"+":""}${abilityModifier(con)}; starting current and maximum HP: <strong>${gained}/${gained}</strong>.</p>${priorHp}<p>Starting skill points: (${reference.skillBase} + INT modifier ${abilityModifier(intelligence)}) x 4, minimum 1 before quadrupling; racial extra ${skills.racialExtra}; total <strong>${skills.total}</strong>. Earn 5 training points.</p><p>Confirm after checking effective abilities. Skill spending, mana and class abilities still require GM review and training.</p>`,yes:{label:"Record level 1"},no:{label:"Cancel"}});
     if (!confirmed) return;
-    if (actor.system.history.length || actor._stats?.modifiedTime!==snapshot) return ui.notifications.warn("Character changed while confirmation was open. Review and try again.");
+    if (actor.system.history.length || actor._stats?.modifiedTime!==snapshot) return ui.notifications.warn("Character changed while confirmation was open. Reopen the action and review the current values.");
     recordingFirstLevel.add(actor.id);
     try {
       await actor.update({"system.history":[{className:reference.name,originalHpRoll:reference.hitDie,hpGain:gained,skillAward:skills.total,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}],"system.identity.className":reference.name,"system.identity.level":1,"system.identity.rulesVersion":pointBuy?"point-buy-recorded-v1":"recorded-v1","system.resources.hp.value":gained,"system.resources.hp.max":gained});
@@ -254,4 +254,6 @@ Hooks.once("init",()=>{
   DocumentSheetConfig.registerSheet(foundry.documents.Actor,"eqrpg-clean",PersonSheet,{types:["character","npc"],makeDefault:true});
   DocumentSheetConfig.registerSheet(foundry.documents.Item,"eqrpg-clean",EntrySheet,{types:["equipment","spell","feature","skill"],makeDefault:true});
 });
+
+export {PersonSheet};
 
