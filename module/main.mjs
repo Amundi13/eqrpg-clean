@@ -9,7 +9,7 @@ class PersonData extends foundry.abstract.TypeDataModel {
     const score = () => new F.NumberField({integer:true, initial:10, min:0});
     const resource = () => new F.SchemaField({value:new F.NumberField({integer:true,initial:0}),max:new F.NumberField({integer:true,initial:0,min:0})});
     return {
-      identity:new F.SchemaField({race:new F.StringField({initial:""}),className:new F.StringField({initial:""}),level:new F.NumberField({integer:true,min:1,initial:1}),rulesVersion:new F.StringField({initial:"point-buy-v1"})}),
+      identity:new F.SchemaField({race:new F.StringField({initial:""}),className:new F.StringField({initial:""}),level:new F.NumberField({integer:true,min:1,initial:1}),rulesVersion:new F.StringField({initial:"point-buy-v1"}),player:new F.StringField({initial:""}),campaign:new F.StringField({initial:""}),alignment:new F.StringField({initial:""}),deity:new F.StringField({initial:""}),experience:new F.NumberField({integer:true,min:0,initial:0})}),
       abilities:new F.SchemaField({str:score(),dex:score(),con:score(),int:score(),wis:score(),cha:score()}),
       creation:new F.SchemaField({base:new F.SchemaField({str:new F.NumberField({integer:true,min:1,max:18,initial:8}),dex:new F.NumberField({integer:true,min:1,max:18,initial:8}),con:new F.NumberField({integer:true,min:1,max:18,initial:8}),int:new F.NumberField({integer:true,min:1,max:18,initial:8}),wis:new F.NumberField({integer:true,min:1,max:18,initial:8}),cha:new F.NumberField({integer:true,min:1,max:18,initial:8})})}),
       resources:new F.SchemaField({hp:resource(),mana:resource(),temporaryHp:new F.NumberField({integer:true,min:0,initial:0})}),
@@ -27,7 +27,7 @@ const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 const adjustingResources=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,addSkill:PersonSheet.addSkill,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:990,height:820},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,addSkill:PersonSheet.addSkill,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
@@ -54,7 +54,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const key=skill?skillAbility(skill,className,this.actor.system.abilities):null;
       return {id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState,skillAbility:key?.toUpperCase(),skillRanks:i.system.skillRanks,skillMisc:i.system.skillMisc,canRollSkill:!!key};
     });
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,skillNames:SKILL_NAMES,items,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,editable:this.isEditable};
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,physicalAbilities:abilities.slice(0,3),mentalAbilities:abilities.slice(3),isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,skillNames:SKILL_NAMES,items,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,editable:this.isEditable};
   }
   static async applyPointBuy() {
     const actor=this.actor;

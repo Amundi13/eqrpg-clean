@@ -21,4 +21,8 @@ The system currently does **not** spend skill/training points, calculate mana ca
 ## Development checks
 
 `node --test tests/first-level.mjs`, `node --check module/main.mjs` and `node --check module/races.mjs`; parse `system.json`. The GitHub Actions testing release packages the testing branch. Complete the Foundry live journey in TESTING.md before calling a feature tested.
+# Sheet layout (0.9.2)
+
+The character and NPC sheets follow the printable sheet's order: identity, physical and mental abilities, defense and offense, then health. Skills, spells, equipment, advancement and notes remain below. The parchment and header styling are original CSS; no artwork from the printed sheet is bundled. Player, campaign, alignment, deity and experience are editable record fields without automated effects.
+
 

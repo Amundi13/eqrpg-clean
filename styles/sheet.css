@@ -17,3 +17,52 @@
 .eq-clean-body .eq-entry span {flex:1;min-width:12rem}
 .eq-clean-body .eq-history {display:flex;flex-direction:column;align-items:flex-start}
 
+/* Original parchment treatment and structure inspired by the player's paper sheet. */
+.eq-clean .eq-character-sheet {--eq-ink:#352719;--eq-red:#8a3027;--eq-line:#9b7953; color:var(--eq-ink); background:radial-gradient(circle at 22% 14%,#f9edcc 0%,transparent 45%),radial-gradient(circle at 85% 80%,#d8b781 0%,transparent 50%),linear-gradient(120deg,#e5c992,#f4dfb2 46%,#dfbc81); padding:1.15rem; gap:.9rem; font-family:Georgia,serif; box-shadow:inset 0 0 0 6px #9b673d,inset 0 0 0 9px #d9b886,inset 0 0 24px #83592f;}
+.eq-character-sheet * {box-sizing:border-box}
+.eq-character-sheet .eq-masthead {display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,.95fr) minmax(0,1fr);align-items:start;gap:1rem;border-bottom:2px solid var(--eq-line);padding:.3rem .4rem 1rem}
+.eq-character-sheet .eq-identity {display:grid;gap:.35rem;min-width:0}
+.eq-character-sheet label {color:var(--eq-ink);font-size:.88rem;font-weight:bold}
+.eq-character-sheet .eq-identity label {display:grid;grid-template-columns:7rem minmax(0,1fr);border-bottom:1px solid #b39164;gap:.25rem}
+.eq-character-sheet .eq-identity input,.eq-character-sheet .eq-identity select {width:100%;min-width:0}
+.eq-character-sheet input,.eq-character-sheet select,.eq-character-sheet textarea {background:#fff8e7;color:#2d241a;border:1px solid #8e714f;border-radius:2px;min-height:1.8rem}
+.eq-character-sheet input:disabled,.eq-character-sheet input:read-only,.eq-character-sheet select:disabled {opacity:.8}
+.eq-character-sheet button {background:#eee0be;color:#302619;border:1px solid #765744;border-radius:3px;min-height:1.75rem;cursor:pointer}
+.eq-character-sheet button:hover {background:#e0ca9c}
+.eq-character-sheet .eq-title-block {display:grid;justify-items:center;gap:.25rem;text-align:center}
+.eq-character-sheet .eq-title-block img {width:58px;height:58px;object-fit:cover;border:2px solid #715334;border-radius:50%}
+.eq-character-sheet .eq-game-title {font:bold clamp(1.4rem,3vw,2.3rem) Georgia,serif;color:#603516;line-height:.95;text-shadow:1px 1px #f9e4ae}
+.eq-character-sheet .eq-game-title small {display:block;font-size:.52em;letter-spacing:.13em;margin-top:.4rem;color:#283e59;text-transform:uppercase}
+.eq-character-sheet .eq-title-block>span {font-size:.7rem;letter-spacing:.14em;text-transform:uppercase}
+.eq-character-sheet .eq-section {border:1px solid #aa8255;background:#fff9eb6b;padding:.75rem;min-width:0}
+.eq-character-sheet h2 {margin:-.8rem auto .65rem;text-align:center;width:min(65%,420px);background:linear-gradient(90deg,#788da3,#d5e0e8 20%,#d4e0e9 80%,#788da3);border:1px solid #758b9d;border-radius:16px;color:var(--eq-red);font-size:1.15rem;letter-spacing:.14em;text-transform:uppercase;text-shadow:1px 1px #fff;line-height:1.45}
+.eq-character-sheet h3 {text-align:center;color:#304e68;text-transform:uppercase;font-size:.98rem;letter-spacing:.08em;border-bottom:1px solid var(--eq-line);margin:0 0 .45rem}
+.eq-character-sheet h4 {color:var(--eq-red);margin:.75rem 0 .3rem}
+.eq-character-sheet .eq-two-column {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.eq-character-sheet .eq-panel {min-width:0}
+.eq-character-sheet .eq-ability-head,.eq-character-sheet .eq-ability-row {display:grid;grid-template-columns:minmax(65px,1.3fr) repeat(4,minmax(36px,.7fr)) minmax(38px,.65fr);gap:.25rem;align-items:center;text-align:center}
+.eq-character-sheet .eq-ability-head {font:600 .65rem Georgia,serif;min-height:2rem}
+.eq-character-sheet .eq-ability-row {margin:.18rem 0}
+.eq-character-sheet .eq-ability-row strong {background:#4d4831;color:#fff6db;padding:.45rem .25rem;text-transform:uppercase;font-size:.72rem}
+.eq-character-sheet .eq-ability-row input {width:100%;text-align:center}
+.eq-character-sheet .eq-ability-row output {background:#fff9e8;border:1px solid #967a55;padding:.35rem .1rem;min-height:1.75rem}
+.eq-character-sheet .eq-ability-row button {padding:0 .25rem}
+.eq-character-sheet .eq-callout,.eq-character-sheet .eq-reference,.eq-character-sheet .eq-note {font-size:.77rem;line-height:1.4}
+.eq-character-sheet .eq-callout {margin-top:.7rem}
+.eq-character-sheet .eq-combat-row {display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.22rem 0;border-bottom:1px solid #cfb993}
+.eq-character-sheet .eq-combat-row label {justify-content:space-between;flex:1}
+.eq-character-sheet .eq-combat-row input {width:4.5rem;text-align:center}
+.eq-character-sheet .eq-resource-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem}
+.eq-character-sheet .eq-resource-grid label {display:grid;gap:.2rem}
+.eq-character-sheet .eq-resource-grid input {width:100%}
+.eq-character-sheet .eq-resource-actions {margin-top:.55rem}
+.eq-character-sheet .eq-resource-actions input {width:6rem}
+.eq-character-sheet .eq-entry-controls {margin:.35rem 0}
+.eq-character-sheet .eq-entry-controls select {width:auto;max-width:18rem}
+.eq-character-sheet .eq-entry {padding:.25rem;border-bottom:1px solid #c8a97d}
+.eq-character-sheet .eq-advancement summary {font:bold 1rem Georgia,serif;color:#304e68;cursor:pointer}
+.eq-character-sheet .eq-history-row {border-bottom:1px solid #c8a97d;padding:.35rem}
+.eq-character-sheet .eq-notes textarea {min-height:7rem;resize:vertical}
+@media (max-width:780px) {.eq-character-sheet .eq-masthead {grid-template-columns:repeat(2,minmax(0,1fr))}.eq-character-sheet .eq-title-block {grid-column:1 / -1;grid-row:1}.eq-character-sheet .eq-resource-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:610px) {.eq-character-sheet .eq-masthead,.eq-character-sheet .eq-two-column {grid-template-columns:1fr}.eq-character-sheet .eq-title-block {grid-column:auto}.eq-character-sheet .eq-resource-grid {grid-template-columns:repeat(2,minmax(0,1fr))}.eq-character-sheet .eq-ability-head,.eq-character-sheet .eq-ability-row {grid-template-columns:minmax(55px,1.3fr) repeat(4,minmax(30px,.7fr)) minmax(34px,.65fr)}}
+
