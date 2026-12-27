@@ -2,19 +2,20 @@
 
 Foundry V14 game system ID `eqrpg-clean`. Install the testing build from `https://raw.githubusercontent.com/Amundi13/eqrpg-clean/testing/system.json` into a separate test world. The old `eqrpg` system and its worlds are unaffected.
 
-## Testable table workflow (0.6.0)
+## Testable table workflow (0.7.0)
 
 - Create a character or NPC. Choose one of the 14 PHB races; choose a race-permitted class among Druid, Necromancer, Ranger, Shadow Knight and Shaman. Race adjustments from PHB Tables 2-1/2-3 display beside the scores; enter *effective* scores including those adjustments manually. The PHB p. 31 legality table is enforced when recording levels.
 - Record the first character level once to maximize its class HD and add CON (PHB pp. 27, 50); subsequent levels roll their original HD in chat and preserve missing current HP when increasing maximum HP (approved REM-06A interpretation). Literal class BAB and base saves come from cited PHB tables. Skill points follow PHB p. 105, including first-level quadrupling and Human/Half Elf additions; the record also stores the INT used and five earned training points per level. For later levels confirm historical eligible INT with the GM before committing. The sheet shows the original rolls, HP gains and pending training. Recorded level is read-only on the sheet.
 - Enter manual AC, total attacks, saves, initiative, HP and mana. Buttons roll d20 with *entered* combat modifiers. Adjust HP and mana with signed amounts and see the resulting resource change in chat. Record temporary HP, conditions and damage mitigation manually.
 - Add equipment, spell, skill or feature entries from the actor sheet, edit their description, provenance, source and optional Foundry roll formula. Roll entries to chat. Set spell costs and spell effects in descriptions and subtract mana with the sheet's manual mana action; add a separate entry for each skill, prepared spell or attack as needed. No item roll silently consumes resources or applies effects.
+- Spell lookup offers names and class spell levels for all five supported classes, filtered to the character's recorded class level. The names-only index was generated from the user's earlier project as a discovery aid; individual entries remain unverified until checked against the supplied PHB. Reviewed Minor Healing, Minor Shielding and Lifetap entries include cited mana costs. Adding a reference is not a learned or prepared spell; record that state explicitly after checking the PHB and training.
 - See [TESTING.md](TESTING.md) for an encounter and refresh checklist.
 
 ## Rules and limits
 
 The provided EQRPG PDFs are authoritative. Research under `output/character-core-v1.1/`, `output/skills-feats-v1/`, `output/spell-core-v1/` and `output/five-class-build-readiness/` informs this code; files under `sources/` stay read-only. Formula, description and status on an entry identify GM-verified RAW, interpretation, house rule or unverified material; they do not certify an entry automatically.
 
-The system currently does **not** apply racial adjustments to entered scores, spend skill/training points, calculate mana capacity, class powers, training, XP, equipment effects, attack resolution, spell preparation/effects, pet behavior, turn economy, death, or combat conditions. Existing first-level records with missing awards remain pending. A race is locked on the sheet after a recorded level; GM corrections and migrations are not implemented. A manually entered class or level by itself is not historical advancement. Use the PDFs and GM adjudication for these parts during testing; do not treat a manual outcome as automated RAW.
+The system currently does **not** apply racial adjustments to entered scores, spend skill/training points, calculate mana capacity, class powers, training, XP, equipment effects, attack resolution, spell preparation/effects, pet behavior, turn economy, death, or combat conditions. The spell index does not establish starting spell grants or certify its names, class levels or effects as RAW. Existing first-level records with missing awards remain pending. A race is locked on the sheet after a recorded level; GM corrections and migrations are not implemented. A manually entered class or level by itself is not historical advancement. Use the PDFs and GM adjudication for these parts during testing; do not treat a manual outcome as automated RAW.
 
 ## Development checks
 

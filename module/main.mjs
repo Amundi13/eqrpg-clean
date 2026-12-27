@@ -1,6 +1,7 @@
 // This package deliberately does not import the previous eqrpg system.
 import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel} from "./rules.mjs";
 import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS} from "./races.mjs";
+import {classSpellChoices,reviewedSpell} from "./spells.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
   static defineSchema() {
@@ -17,14 +18,14 @@ class PersonData extends foundry.abstract.TypeDataModel {
   }
 }
 class EntryData extends foundry.abstract.TypeDataModel {
-  static defineSchema() { return {description:new F.StringField({initial:""}),source:new F.StringField({initial:""}),status:new F.StringField({initial:"unverified"}),formula:new F.StringField({initial:""}),quantity:new F.NumberField({integer:true,min:0,initial:1})}; }
+  static defineSchema() { return {description:new F.StringField({initial:""}),source:new F.StringField({initial:""}),status:new F.StringField({initial:"unverified"}),formula:new F.StringField({initial:""}),quantity:new F.NumberField({integer:true,min:0,initial:1}),spellLevel:new F.NumberField({integer:true,min:1,nullable:true,initial:null}),manaCost:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),spellClass:new F.StringField({initial:""}),spellState:new F.StringField({initial:"reference"})}; }
 }
 const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 const adjustingResources=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:760,height:780},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
   async _prepareContext(options) {
@@ -38,12 +39,27 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const classOptions=available.map(name=>({name,selected:name===className}));
     const levels=this.actor.system.history.map((entry,index)=>({number:index+1,className:entry.className,originalHpRoll:entry.originalHpRoll,hpGain:entry.hpGain,skillAward:entry.skillAward,skillPending:entry.skillAward==null,eligibleInt:entry.eligibleInt,trainingAward:entry.trainingAward,trainingComplete:entry.trainingComplete}));
     const earnedBaseSkills=levels.reduce((sum,entry)=>sum+(entry.skillAward??0),0);
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula})),editable:this.isEditable};
+    const classLevel=this.actor.system.history.filter(e=>String(e.className).toLowerCase().replace(/[\s-]/g,"")===String(className).toLowerCase().replace(/[\s-]/g,"")).length;
+    const spellChoices=classSpellChoices(className,classLevel);
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,items:this.actor.items.map(i=>({id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState})),editable:this.isEditable};
   }
   static async createItem(event,button) {
     const type=this.element.querySelector('[data-entry-type]')?.value;
     if (!this.isEditable || !new Set(["equipment","spell","feature","skill"]).has(type)) return;
     const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:`New ${type}`,type}]);
+    item?.sheet.render(true);
+  }
+  static async addSpell() {
+    if (!this.isEditable || this.actor.type!=="character") return;
+    const selected=this.element.querySelector('[data-spell-choice]')?.value;
+    if (!/^(0|[1-9]\d*)$/.test(selected??"")) return ui.notifications.warn("Select a spell first.");
+    const className=this.actor.system.identity.className;
+    const classLevel=this.actor.system.history.filter(e=>String(e.className).toLowerCase().replace(/[\s-]/g,"")===String(className).toLowerCase().replace(/[\s-]/g,"")).length;
+    const spell=classSpellChoices(className,classLevel)[Number(selected)];
+    if (!spell) return ui.notifications.warn("This class level does not offer that spell. Reopen the sheet and try again.");
+    if (this.actor.items.some(i=>i.type==="spell" && i.name===spell.name && i.system.spellLevel===spell.level)) return ui.notifications.warn("That spell is already on this sheet.");
+    const reviewed=reviewedSpell(className,spell.name,spell.level);
+    const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:spell.name,type:"spell",system:{spellLevel:spell.level,manaCost:reviewed?.mana??null,spellClass:className,spellState:"reference",status:"unverified",source:reviewed?.source??"PHB: verify spell entry and class level",description:reviewed?"Identity and mana cost reviewed against the cited source. Confirm learning, preparation, training and the full spell effect with the PHB before casting.":"Name and class-level lookup from earlier project. Verify against the PHB; enter mana, effect and casting details manually."}}]);
     item?.sheet.render(true);
   }
   static async openItem(event,button) {

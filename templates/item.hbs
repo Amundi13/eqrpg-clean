@@ -2,7 +2,9 @@
   <label>Name <input name="name" value="{{item.name}}"></label>
   <label>Rules status <select name="system.status"><option value="unverified" {{#if (eqCleanEqual system.status "unverified")}}selected{{/if}}>Unverified</option><option value="raw" {{#if (eqCleanEqual system.status "raw")}}selected{{/if}}>PDF verified</option><option value="interpretation" {{#if (eqCleanEqual system.status "interpretation")}}selected{{/if}}>Approved interpretation</option><option value="house-rule" {{#if (eqCleanEqual system.status "house-rule")}}selected{{/if}}>House rule</option></select></label>
   <label>Source page or decision ID <input name="system.source" value="{{system.source}}"></label>
+  {{#if (eqCleanEqual item.type "spell")}}<label>Spell class <input name="system.spellClass" value="{{system.spellClass}}"></label><label>Spell level <input type="number" min="1" name="system.spellLevel" value="{{system.spellLevel}}"></label><label>Mana cost <input type="number" min="0" name="system.manaCost" value="{{system.manaCost}}"></label><label>Record state <select name="system.spellState"><option value="reference" {{#if (eqCleanEqual system.spellState "reference")}}selected{{/if}}>Reference only</option><option value="learned" {{#if (eqCleanEqual system.spellState "learned")}}selected{{/if}}>Learned / recorded</option><option value="prepared" {{#if (eqCleanEqual system.spellState "prepared")}}selected{{/if}}>Prepared after training</option></select></label><small>State is a manual record. Check spell access, preparation and exact mana cost against the PHB.</small>{{/if}}
   <label>Formula (reference only) <input name="system.formula" value="{{system.formula}}"></label>
   <label>Quantity <input type="number" min="0" name="system.quantity" value="{{system.quantity}}"></label>
   <label>Description <textarea name="system.description">{{system.description}}</textarea></label>
 </section>
+
