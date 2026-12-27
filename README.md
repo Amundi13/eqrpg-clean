@@ -25,4 +25,10 @@ The system currently does **not** spend skill/training points, calculate mana ca
 
 The character and NPC sheets follow the printable sheet's order: identity, physical and mental abilities, defense and offense, then health. Skills, spells, equipment, advancement and notes remain below. The parchment and header styling are original CSS; no artwork from the printed sheet is bundled. Player, campaign, alignment, deity and experience are editable record fields without automated effects.
 
+## Equipment compendium (0.9.3)
+
+Open **EQ RPG Weapons and Gear** in Foundry's Compendium sidebar to browse 78 PHB table entries: 28 weapons, 13 armor suits, 6 shields, and 31 adventuring goods. Drag an entry to an actor, or choose it from **Equipment compendium** on the character sheet and click **Add to character**. Copies remain editable. Source, cost, weight, damage dice, critical, delay, armor bonus, check penalty and arcane failure are recorded where applicable. Combat modifiers, weapon proficiency, equipment state, ammunition, special effects and encumbrance are adjudicated manually; dice formulas roll only the listed base damage dice.
+
+The pack is generated from `module/equipment-catalog.mjs` with `node scripts/build-equipment-pack.mjs` using the local Foundry application's `classic-level` package. Set `FOUNDRY_APP` to the Foundry app folder when it is installed elsewhere. The distributed LevelDB pack is committed so installations need no build step.
+
 

@@ -20,16 +20,21 @@ class PersonData extends foundry.abstract.TypeDataModel {
   }
 }
 class EntryData extends foundry.abstract.TypeDataModel {
-  static defineSchema() { return {description:new F.StringField({initial:""}),source:new F.StringField({initial:""}),status:new F.StringField({initial:"unverified"}),formula:new F.StringField({initial:""}),quantity:new F.NumberField({integer:true,min:0,initial:1}),spellLevel:new F.NumberField({integer:true,min:1,nullable:true,initial:null}),manaCost:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),spellClass:new F.StringField({initial:""}),spellState:new F.StringField({initial:"reference"}),skillId:new F.StringField({initial:""}),skillRanks:new F.NumberField({min:0,initial:0}),skillMisc:new F.NumberField({integer:true,initial:0})}; }
+  static defineSchema() { return {description:new F.StringField({initial:""}),source:new F.StringField({initial:""}),status:new F.StringField({initial:"unverified"}),formula:new F.StringField({initial:""}),quantity:new F.NumberField({integer:true,min:0,initial:1}),category:new F.StringField({initial:""}),damage:new F.StringField({initial:""}),damageType:new F.StringField({initial:""}),critical:new F.StringField({initial:""}),delay:new F.StringField({initial:""}),price:new F.StringField({initial:""}),range:new F.NumberField({nullable:true,initial:null,min:0}),weight:new F.NumberField({nullable:true,initial:null,min:0}),acBonus:new F.NumberField({nullable:true,initial:null}),maxDex:new F.NumberField({nullable:true,initial:null}),checkPenalty:new F.NumberField({nullable:true,initial:null}),spellFailure:new F.NumberField({nullable:true,initial:null,min:0}),spellLevel:new F.NumberField({integer:true,min:1,nullable:true,initial:null}),manaCost:new F.NumberField({integer:true,min:0,nullable:true,initial:null}),spellClass:new F.StringField({initial:""}),spellState:new F.StringField({initial:"reference"}),skillId:new F.StringField({initial:""}),skillRanks:new F.NumberField({min:0,initial:0}),skillMisc:new F.NumberField({integer:true,initial:0})}; }
 }
 const {HandlebarsApplicationMixin} = foundry.applications.api;
 const {ActorSheetV2, ItemSheetV2} = foundry.applications.sheets;
 const recordingFirstLevel=new Set();
 const adjustingResources=new Set();
 class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
-  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:990,height:820},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addSpell:PersonSheet.addSpell,addSkill:PersonSheet.addSkill,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
+  static DEFAULT_OPTIONS = {classes:["eq-clean","actor"],tag:"form",position:{width:990,height:820},window:{resizable:true},form:{submitOnChange:true,closeOnSubmit:false},actions:{roll:PersonSheet.roll,rollAbility:PersonSheet.rollAbility,recordFirstLevel:PersonSheet.recordFirstLevel,recordNextLevel:PersonSheet.recordNextLevel,applyPointBuy:PersonSheet.applyPointBuy,startPointBuy:PersonSheet.startPointBuy,adjustResource:PersonSheet.adjustResource,createItem:PersonSheet.createItem,addEquipment:PersonSheet.addEquipment,addSpell:PersonSheet.addSpell,addSkill:PersonSheet.addSkill,openItem:PersonSheet.openItem,deleteItem:PersonSheet.deleteItem,rollItem:PersonSheet.rollItem}};
   static PARTS = {main:{template:"systems/eqrpg-clean/templates/actor.hbs"}};
   get title() {return `${this.actor.type === "character" ? "Character" : "NPC"}: ${this.actor.name}`;}
+  _onRender(context,options) {
+    super._onRender(context,options);
+    // The picker is not actor data; changing it must not submit and rerender the form.
+    this.element.querySelector("[data-equipment-choice]")?.addEventListener("change",event=>event.stopPropagation());
+  }
   async _prepareContext(options) {
     const race=this.actor.system.identity.race, className=this.actor.system.identity.className;
     const isPointBuy=this.actor.type==="character" && this.actor.system.identity.rulesVersion.startsWith("point-buy");
@@ -52,9 +57,17 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const items=this.actor.items.map(i=>{
       const skill=i.type==="skill"&&i.system.skillId?skillNameFor(i.system.skillId):null;
       const key=skill?skillAbility(skill,className,this.actor.system.abilities):null;
-      return {id:i.id,name:i.name,type:i.type,status:i.system.status,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState,skillAbility:key?.toUpperCase(),skillRanks:i.system.skillRanks,skillMisc:i.system.skillMisc,canRollSkill:!!key};
+      return {id:i.id,name:i.name,type:i.type,status:i.system.status,category:i.system.category,damage:i.system.damage,acBonus:i.system.acBonus,formula:i.system.formula,spellLevel:i.system.spellLevel,spellState:i.system.spellState,skillAbility:key?.toUpperCase(),skillRanks:i.system.skillRanks,skillMisc:i.system.skillMisc,canRollSkill:!!key};
     });
-    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,physicalAbilities:abilities.slice(0,3),mentalAbilities:abilities.slice(3),isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,skillNames:SKILL_NAMES,items,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,editable:this.isEditable};
+    const equipmentPack=game.packs.get("eqrpg-clean.equipment");
+    let equipmentChoices=[];
+    if (equipmentPack) {
+      try {
+        const index=await equipmentPack.getIndex({fields:["system.category"]});
+        equipmentChoices=index.map(entry=>({id:entry._id,name:entry.name,category:entry.system?.category??"gear"})).sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name));
+      } catch(error) {console.error("EQRPG equipment index",error);}
+    }
+    return {...await super._prepareContext(options),actor:this.actor,system:this.actor.system,abilities,physicalAbilities:abilities.slice(0,3),mentalAbilities:abilities.slice(3),isPointBuy,pointBuy,classReference,progression,levels,earnedBaseSkills,raceOptions,classOptions,spellChoices,classLevel,skillNames:SKILL_NAMES,items,equipmentChoices,unknownRace:race&&!RACES.includes(race)?race:null,unknownClass:className&&!available.includes(className)?className:null,hasRecordedLevel:!!this.actor.system.history.length,canRecordFirstLevel:this.actor.type==="character" && !this.actor.system.history.length && this.isEditable,canRecordNextLevel:this.actor.type==="character" && !!progression && progression.level<30 && this.isEditable,editable:this.isEditable};
   }
   static async applyPointBuy() {
     const actor=this.actor;
@@ -88,6 +101,20 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!this.isEditable || !new Set(["equipment","spell","feature","skill"]).has(type)) return;
     const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:`New ${type}`,type}]);
     item?.sheet.render(true);
+  }
+  static async addEquipment() {
+    if (!this.isEditable) return;
+    const id=this.element.querySelector("[data-equipment-choice]")?.value;
+    if (!/^[a-zA-Z0-9]{16}$/.test(id??"")) return ui.notifications.warn("Choose an item from the compendium.");
+    const pack=game.packs.get("eqrpg-clean.equipment");
+    if (!pack) return ui.notifications.error("The equipment compendium is unavailable.");
+    const source=await pack.getDocument(id);
+    if (!source || source.type!=="equipment") return ui.notifications.warn("That equipment entry is unavailable.");
+    const data=source.toObject();
+    delete data._id;
+    delete data._key;
+    const [created]=await this.actor.createEmbeddedDocuments("Item",[data]);
+    ui.notifications.info(`${created.name} added to ${this.actor.name}. Apply equipment effects manually.`);
   }
   static async addSkill() {
     if (!this.isEditable) return;
