@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {derivedCombat,legacyCombatOther} from "../module/combat.mjs";
-import {classSpellChoices,reviewedSpell} from "../module/spells.mjs";
+import {classSpellChoices,reviewedSpell,provisionalSpellCost} from "../module/spells.mjs";
+import {PROVISIONAL_SPELL_COSTS} from "../module/provisional-spell-costs.mjs";
 import {manaCapacity} from "../module/mana.mjs";
 
 const abilities={str:16,dex:14,con:14,int:12,wis:16,cha:10};
@@ -29,6 +30,13 @@ test("reviewed first-level spells carry a usable mana cost and bounded effect",(
   }
   assert.ok(classSpellChoices("Ranger",4).length===0);
   assert.ok(classSpellChoices("Ranger",5).some(s=>s.name==="Minor Healing"));
+});
+test("provisional costs cover the starting spell lookup without claiming verification",()=>{
+  assert.equal(Object.keys(PROVISIONAL_SPELL_COSTS).length,559);
+  for(const className of ["Druid","Necromancer","Shaman","Ranger","Shadow Knight"]){
+    const level=className==="Ranger"||className==="Shadow Knight"?5:1;
+    for(const spell of classSpellChoices(className,level)) assert.ok(Number.isInteger(provisionalSpellCost(className,spell.name,spell.level)),spell.name);
+  }
 });
 test("dedicated mana increases with class levels, hybrid capacity waits for first training",()=>{
   assert.deepEqual(manaCapacity([{className:"Shaman"}],abilities),{pool:"divine",maximum:6,hybridPending:false});

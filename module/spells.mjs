@@ -1,4 +1,5 @@
 import {SPELL_INDEX} from "./spell-index.mjs";
+import {PROVISIONAL_SPELL_COSTS} from "./provisional-spell-costs.mjs";
 
 export const REVIEWED_SPELLS=Object.freeze({
   "Minor Healing":{classes:["druid","ranger","shaman"],level:1,mana:2,formula:"1d10",effect:"Heal a creature up to its normal maximum HP. Will negates (harmless); SR applies (harmless). First casting each round is free; another uses an attack action.",source:"PHB pp. 293-294; spell-core-v1/03-representative-spells.md"},
@@ -25,5 +26,10 @@ export function reviewedSpell(className,name,level) {
   const key=String(className??"").toLowerCase().replace(/[\s-]/g,"");
   const reviewed=REVIEWED_SPELLS[name];
   return reviewed?.classes.includes(key)&&reviewed.level===level?reviewed:null;
+}
+
+export function provisionalSpellCost(className,name,level) {
+  const key=String(className??"").toLowerCase().replace(/[\s-]/g,"");
+  return PROVISIONAL_SPELL_COSTS[`${key}|${level}|${name}`]??null;
 }
 

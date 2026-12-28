@@ -39,4 +39,6 @@ Dedicated caster maximum mana increases on level-up without refilling current ma
 
 An actor's spell entry has a **Cast** action. It checks recorded class and spell level, trained hybrid access, learned/prepared record state and mana, then confirms the cast, spends mana once and rolls the entered effect dice. The chat result records the target name, resource change and effect notes. Target HP, spell resistance, saving throws, duration, recast, interruption, components and conditions remain GM resolved. Minor Healing, Minor Shielding and Lifetap have PHB reviewed mana and effect notes. Other spell names and levels remain a provisional lookup from the prior project; enter and verify cost, effect and other details from the PHB before changing their record state or casting. This is a manual casting workflow for the wider catalog, not exhaustive automation or verification of every spell.
 
+Version 0.9.5 also prefills **559 provisional mana costs** from the earlier project catalog, including the lookup's first-level spells for all five supported classes. These are explicitly unverified; the three reviewed profiles override them. A missing cost remains blank. A prefilled cost is a convenience for GM review, not a PHB confirmation.
+
 

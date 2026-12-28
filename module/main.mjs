@@ -1,7 +1,7 @@
 // This package deliberately does not import the previous eqrpg system.
 import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLevel,pointBuySummary,firstLevelHitPoints} from "./rules.mjs";
 import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS,startingAbilities} from "./races.mjs";
-import {classSpellChoices,reviewedSpell,maximumSpellLevel} from "./spells.mjs";
+import {classSpellChoices,reviewedSpell,maximumSpellLevel,provisionalSpellCost} from "./spells.mjs";
 import {SKILL_NAMES,skillNameFor,skillAbility,skillRollParts} from "./skills.mjs";
 import {derivedCombat,legacyCombatOther} from "./combat.mjs";
 import {manaCapacity} from "./mana.mjs";
@@ -139,7 +139,8 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (!spell) return ui.notifications.warn("This class level does not offer that spell. Reopen the sheet and try again.");
     if (this.actor.items.some(i=>i.type==="spell" && i.name===spell.name && i.system.spellLevel===spell.level)) return ui.notifications.warn("That spell is already on this sheet.");
     const reviewed=reviewedSpell(className,spell.name,spell.level);
-    const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:spell.name,type:"spell",system:{spellLevel:spell.level,manaCost:reviewed?.mana??null,formula:reviewed?.formula??"",spellClass:className,spellState:"reference",status:reviewed?"raw":"unverified",source:reviewed?.source??"PHB: verify spell entry and class level",description:reviewed?.effect??"Name and class-level lookup from earlier project. Verify against the PHB; enter mana, effect, target, save and casting details manually."}}]);
+    const provisional=provisionalSpellCost(className,spell.name,spell.level);
+    const [item]=await this.actor.createEmbeddedDocuments("Item",[{name:spell.name,type:"spell",system:{spellLevel:spell.level,manaCost:reviewed?.mana??provisional,formula:reviewed?.formula??"",spellClass:className,spellState:"reference",status:reviewed?"raw":"unverified",source:reviewed?.source??"Provisional earlier catalog; verify against supplied PHB",description:reviewed?.effect??"Name, class level and any prefilled mana cost are provisional from the earlier project. Verify cost, effect, target, save, resistance, components and timing against the PHB before casting."}}]);
     item?.sheet.render(true);
   }
   static async openItem(event,button) {
