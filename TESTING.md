@@ -22,4 +22,7 @@ Known gaps for complete five-class acceptance: creation budgets/skills/feats, ma
 4. Add Minor Healing, mark it learned/prepared after GM review, set mana to at least 2, then Cast. Confirm the 1d10 roll, mana debit and chat record. Cancel a second attempt and confirm no debit. An unverified spell needs its actual cost and effect entered first.
 5. Try a spell recorded as reference, an insufficient-mana cast, and an untrained level 5 hybrid. Each must refuse to spend mana.
 
+## 0.9.6 combat tracker
+
+Add the level 2 Druid from the progression check to combat and roll initiative through Foundry's tracker. The tracker must use DEX +2 plus the sheet's initiative Other bonus, matching the sheet's Roll button. Repeat after changing Other and after reloading; the stored legacy initiative field must not become an additional bonus.
 

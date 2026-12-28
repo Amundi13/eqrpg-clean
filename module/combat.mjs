@@ -29,3 +29,12 @@ export function legacyCombatOther(history,abilities,legacy={}) {
   return other;
 }
 
+// Foundry's initiative formula reads Actor#getRollData. Keep the persisted
+// legacy combat fields intact while exposing current derived values to rolls.
+export function combatRollData(system,rollData) {
+  const combat=system?.combat??{};
+  const derived=derivedCombat(system?.history,system?.abilities,combat.derivedVersion?combat.other:legacyCombatOther(system?.history,system?.abilities,combat));
+  if (!derived) return rollData;
+  const {base,...totals}=derived;
+  return {...rollData,combat:{...rollData.combat,...totals}};
+}

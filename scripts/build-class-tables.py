@@ -1,4 +1,4 @@
-"""Transcribe the five priority class tables from the reviewed Character Core reference.
+"""Transcribe all 15 class tables from the reviewed Character Core reference.
 
 The source Markdown is reference-only; this script never edits it.
 """
@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 REFERENCE = ROOT / "output/character-core-v1.1/03-class-reference.md"
 DEST = Path(__file__).resolve().parents[1] / "module/class-tables.mjs"
 text = REFERENCE.read_text(encoding="utf-8")
-classes = ["Druid", "Necromancer", "Ranger", "Shadow Knight", "Shaman"]
+classes = ["Bard", "Beastlord", "Cleric", "Druid", "Enchanter", "Magician", "Monk",
+           "Necromancer", "Paladin", "Ranger", "Rogue", "Shadow Knight", "Shaman",
+           "Warrior", "Wizard"]
 result = {}
 for name in classes:
     match = re.search(rf"^## {re.escape(name)}\s*$([\s\S]*?)(?=^## |\Z)", text, re.M)
@@ -33,4 +35,3 @@ for name in classes:
     }
 DEST.write_text("// Generated from the reviewed Character Core reference; run scripts/build-class-tables.py.\nexport const CLASS_TABLES = " + json.dumps(result, indent=2) + ";\n", encoding="utf-8")
 print(f"Wrote {len(result)} reviewed class tables, {sum(len(c['levels']) for c in result.values())} rows")
-

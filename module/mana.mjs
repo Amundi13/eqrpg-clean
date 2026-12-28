@@ -1,11 +1,18 @@
 import {abilityModifier} from "./rules.mjs";
 
 const casters={
+  bard:{pool:"song",ability:"cha",hybrid:false},
+  beastlord:{pool:"divine",ability:"wis",hybrid:true},
+  cleric:{pool:"divine",ability:"wis",hybrid:false},
   druid:{pool:"divine",ability:"wis",hybrid:false},
+  enchanter:{pool:"arcane",ability:"int",hybrid:false},
+  magician:{pool:"arcane",ability:"int",hybrid:false},
+  paladin:{pool:"divine",ability:"wis",hybrid:true},
   shaman:{pool:"divine",ability:"wis",hybrid:false},
   ranger:{pool:"divine",ability:"wis",hybrid:true},
   necromancer:{pool:"arcane",ability:"int",hybrid:false},
-  shadowknight:{pool:"arcane",ability:"int",hybrid:true}
+  shadowknight:{pool:"arcane",ability:"int",hybrid:true},
+  wizard:{pool:"arcane",ability:"int",hybrid:false}
 };
 export function manaCapacity(history,abilities) {
   const counts={},trained={},pools=new Set();
@@ -27,4 +34,3 @@ export function manaCapacity(history,abilities) {
   }
   return {pool,maximum,hybridPending:Object.entries(counts).some(([key,count])=>casters[key].hybrid&&count>=5&&!trained[key])};
 }
-

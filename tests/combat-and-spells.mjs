@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {derivedCombat,legacyCombatOther} from "../module/combat.mjs";
+import {derivedCombat,legacyCombatOther,combatRollData} from "../module/combat.mjs";
 import {classSpellChoices,reviewedSpell,provisionalSpellCost} from "../module/spells.mjs";
 import {PROVISIONAL_SPELL_COSTS} from "../module/provisional-spell-costs.mjs";
 import {manaCapacity} from "../module/mana.mjs";
+import {CLASS_TABLES} from "../module/class-tables.mjs";
+import {PERMITTED_CLASSES,SUPPORTED_CLASSES,legalClass} from "../module/races.mjs";
 
 const abilities={str:16,dex:14,con:14,int:12,wis:16,cha:10};
 test("recorded levels scale BAB, saves and ability-derived totals",()=>{
@@ -21,6 +23,29 @@ test("legacy totals remain visible at migration, then advance",()=>{
   assert.deepEqual([now.attack,now.fortitude,now.reflex,now.will,now.initiative],[7,3,4,6,3]);
   const next=derivedCombat([...first,{className:"Druid"}],abilities,other);
   assert.deepEqual([next.attack,next.fortitude,next.reflex,next.will],[8,4,4,7]);
+});
+test("Foundry roll data uses derived initiative without changing stored legacy values",()=>{
+  const system={history:[{className:"Druid"},{className:"Druid"}],abilities,combat:{armorClass:13,initiative:0,attack:0,derivedVersion:1,other:{initiative:1,attack:2}}};
+  const raw={combat:{armorClass:13,initiative:0,attack:0},resources:{hp:{value:9}}};
+  const result=combatRollData(system,raw);
+  assert.equal(result.combat.initiative,3);
+  assert.equal(result.combat.attack,6);
+  assert.equal(result.combat.armorClass,13);
+  assert.equal(raw.combat.initiative,0);
+  assert.equal(result.resources,raw.resources);
+});
+test("all 15 reviewed class tables have 30 explicit progression rows and legal race choices",()=>{
+  assert.equal(SUPPORTED_CLASSES.length,15);
+  assert.equal(Object.keys(CLASS_TABLES).length,15);
+  for(const [key,table] of Object.entries(CLASS_TABLES)){
+    assert.equal(table.levels.length,30,key);
+    assert.deepEqual(table.levels.map(row=>row.level),Array.from({length:30},(_,i)=>i+1),key);
+    assert.ok(table.hitDie>0 && table.skillBase>0 && table.source.startsWith("PHB"),key);
+  }
+  assert.equal(Object.keys(PERMITTED_CLASSES).length,14);
+  for(const options of Object.values(PERMITTED_CLASSES)) for(const name of options) assert.ok(SUPPORTED_CLASSES.includes(name),name);
+  assert.equal(legalClass("Dwarf","Paladin"),true);
+  assert.equal(legalClass("Human","Shaman"),false);
 });
 test("reviewed first-level spells carry a usable mana cost and bounded effect",()=>{
   for(const [className,name] of [["Druid","Minor Healing"],["Shaman","Minor Healing"],["Necromancer","Minor Shielding"],["Shadow Knight","Lifetap"]]){
@@ -46,5 +71,6 @@ test("dedicated mana increases with class levels, hybrid capacity waits for firs
   assert.equal(manaCapacity(ranger.map((e,i)=>({...e,trainingComplete:i===4})),abilities).maximum,6);
   assert.equal(manaCapacity([...ranger.slice(0,4),{className:"Ranger",trainingComplete:true},{className:"Ranger"}],abilities).maximum,12);
   assert.equal(manaCapacity([{className:"Druid"},{className:"Necromancer"}],abilities),null);
+  assert.equal(manaCapacity([{className:"Bard"}],{...abilities,cha:16}).maximum,6);
+  assert.equal(manaCapacity([{className:"Wizard"}],{...abilities,int:16}).maximum,6);
 });
-

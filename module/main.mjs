@@ -3,7 +3,7 @@ import {abilityModifier,classReferenceAt,progressionForHistory,skillPointsForLev
 import {RACES,SUPPORTED_CLASSES,legalClass,RACE_ABILITY_ADJUSTMENTS,startingAbilities} from "./races.mjs";
 import {classSpellChoices,reviewedSpell,maximumSpellLevel,provisionalSpellCost} from "./spells.mjs";
 import {SKILL_NAMES,skillNameFor,skillAbility,skillRollParts} from "./skills.mjs";
-import {derivedCombat,legacyCombatOther} from "./combat.mjs";
+import {derivedCombat,legacyCombatOther,combatRollData} from "./combat.mjs";
 import {manaCapacity} from "./mana.mjs";
 const F = foundry.data.fields;
 class PersonData extends foundry.abstract.TypeDataModel {
@@ -154,7 +154,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const spellClass=String(spell.spellClass||actor.system.identity.className).toLowerCase().replace(/[\s-]/g,"");
     const owned=actor.system.history.filter(e=>String(e.className).toLowerCase().replace(/[\s-]/g,"")===spellClass);
     if (!Number.isInteger(spell.spellLevel) || spell.spellLevel<1 || spell.spellLevel>maximumSpellLevel(spellClass,owned.length)) return ui.notifications.warn("This recorded class level cannot cast that spell level.");
-    if (new Set(["ranger","shadowknight"]).has(spellClass)) {
+    if (new Set(["beastlord","paladin","ranger","shadowknight"]).has(spellClass)) {
       if (owned.length<5 || !owned[4].trainingComplete) return ui.notifications.warn("The hybrid's first spellcasting level must finish training before casting.");
     }
     const capacity=manaCapacity(actor.system.history,actor.system.abilities);
@@ -165,7 +165,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     if (mana.value<cost) return ui.notifications.warn(`Not enough mana to cast ${item.name} (${cost} required).`);
     const snapshot=actor._stats?.modifiedTime;
     const target=[...game.user.targets].map(t=>t.name).join(", ")||"GM-selected target";
-    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:`Cast ${item.name}`},content:`<p><strong>${Handlebars.escapeExpression(item.name)}</strong> (level ${spell.spellLevel}, ${cost} mana). Target: ${Handlebars.escapeExpression(target)}.</p><p>${Handlebars.escapeExpression(spell.description||"Resolve the effect with the GM.")}</p><p>${spell.status==="unverified"?"Unverified lookup: confirm class access, cost, effect, save, resistance, components and timing against the PHB.":"Confirm range, timing, components, target defenses, and training."} Target HP and conditions are applied manually.</p><p>Mana ${mana.value}  ${mana.value-cost}.</p>`,yes:{label:"Spend mana and cast"},no:{label:"Cancel"}});
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:`Cast ${item.name}`},content:`<p><strong>${Handlebars.escapeExpression(item.name)}</strong> (level ${spell.spellLevel}, ${cost} mana). Target: ${Handlebars.escapeExpression(target)}.</p><p>${Handlebars.escapeExpression(spell.description||"Resolve the effect with the GM.")}</p><p>${spell.status==="unverified"?"Unverified lookup: confirm class access, cost, effect, save, resistance, components and timing against the PHB.":"Confirm range, timing, components, target defenses, and training."} Target HP and conditions are applied manually.</p><p>Mana ${mana.value} → ${mana.value-cost}.</p>`,yes:{label:"Spend mana and cast"},no:{label:"Cancel"}});
     if (!confirmed) return;
     if (actor._stats?.modifiedTime!==snapshot || !actor.items.has(item.id) || actor.system.resources.mana.value<cost) return ui.notifications.warn("The character changed during casting. Review and try again.");
     castingSpells.add(actor.id);
@@ -177,7 +177,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       }
       const before=actor.system.resources.mana.value;
       await actor.update({"system.resources.mana.value":before-cost});
-      const flavor=`${Handlebars.escapeExpression(actor.name)} casts ${Handlebars.escapeExpression(item.name)} on ${Handlebars.escapeExpression(target)} (mana ${before}  ${before-cost}). ${Handlebars.escapeExpression(spell.description||"GM resolves effect.")} Save, resistance, mitigation, duration and target resources: GM adjudication.`;
+      const flavor=`${Handlebars.escapeExpression(actor.name)} casts ${Handlebars.escapeExpression(item.name)} on ${Handlebars.escapeExpression(target)} (mana ${before} → ${before-cost}). ${Handlebars.escapeExpression(spell.description||"GM resolves effect.")} Save, resistance, mitigation, duration and target resources: GM adjudication.`;
       if (roll) await roll.toMessage({speaker:ChatMessage.getSpeaker({actor}),flavor});
       else await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor}),content:`<p>${flavor}</p>`});
     } finally {castingSpells.delete(actor.id);}
@@ -221,7 +221,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     try {
       await this.actor.update({[`system.resources.${key}.value`]:next});
       field.value="";
-      await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:`<p>${Handlebars.escapeExpression(this.actor.name)}: ${key.toUpperCase()} ${delta>0?"+":""}${delta} (${before}  ${next}). Manual adjustment; effects and mitigation adjudicated by the GM.</p>`});
+      await ChatMessage.create({speaker:ChatMessage.getSpeaker({actor:this.actor}),content:`<p>${Handlebars.escapeExpression(this.actor.name)}: ${key.toUpperCase()} ${delta>0?"+":""}${delta} (${before} → ${next}). Manual adjustment; effects and mitigation adjudicated by the GM.</p>`});
     } finally {adjustingResources.delete(this.actor.id);}
   }
   static async recordFirstLevel() {
@@ -244,7 +244,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
     const skills=skillPointsForLevel(reference.name,identity.race,intelligence,true);
     const snapshot=actor._stats?.modifiedTime;
     const priorHp=hp.value!==0||hp.max!==0?`<p>Existing manually entered HP ${hp.value}/${hp.max} will be replaced with ${gained}/${gained} on confirmation.</p>`:"";
-    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record first character level"},content:`<p>Record ${Handlebars.escapeExpression(reference.name)} level 1 for ${Handlebars.escapeExpression(actor.name)} (${Handlebars.escapeExpression(identity.race)})?</p><p>First hit die: maximum d${reference.hitDie}; Constitution modifier: ${abilityModifier(con)>=0?"+":""}${abilityModifier(con)}; starting current and maximum HP: <strong>${gained}/${gained}</strong>.</p>${priorHp}<p>Starting skill points: (${reference.skillBase} + INT modifier ${abilityModifier(intelligence)}) x 4, minimum 1 before quadrupling; racial extra ${skills.racialExtra}; total <strong>${skills.total}</strong>. Earn 5 training points.</p><p>Confirm after checking effective abilities. Skill spending, mana and class abilities still require GM review and training.</p>`,yes:{label:"Record level 1"},no:{label:"Cancel"}});
+    const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record first character level"},content:`<p>Record ${Handlebars.escapeExpression(reference.name)} level 1 for ${Handlebars.escapeExpression(actor.name)} (${Handlebars.escapeExpression(identity.race)})?</p><p>First hit die: maximum d${reference.hitDie}; Constitution modifier: ${abilityModifier(con)>=0?"+":""}${abilityModifier(con)}; starting current and maximum HP: <strong>${gained}/${gained}</strong>.</p>${priorHp}<p>Starting skill points: (${reference.skillBase} + INT modifier ${abilityModifier(intelligence)}) × 4, minimum 1 before quadrupling; racial extra ${skills.racialExtra}; total <strong>${skills.total}</strong>. Earn 5 training points.</p><p>Confirm after checking effective abilities. Skill spending, mana and class abilities still require GM review and training.</p>`,yes:{label:"Record level 1"},no:{label:"Cancel"}});
     if (!confirmed) return;
     if (actor.system.history.length || actor._stats?.modifiedTime!==snapshot) return ui.notifications.warn("Character changed while confirmation was open. Reopen the action and review the current values.");
     recordingFirstLevel.add(actor.id);
@@ -279,7 +279,7 @@ class PersonSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
       const skillAward=skills.total;
       const next=progressionForHistory([...history,{className:reference.name}]);
       if (!next) return ui.notifications.warn("Unable to calculate this class progression.");
-      const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record character level"},content:`<p>${Handlebars.escapeExpression(actor.name)}: ${Handlebars.escapeExpression(reference.name)} ${classLevel} (character level ${next.level}).</p><p>HP die ${die.total} + CON ${abilityModifier(con)} = <strong>+${gained} HP</strong>. Current HP ${hp.value}  ${hp.value+gained}; maximum ${hp.max}  ${hp.max+gained}.</p><p>Base BAB ${current.bab}  ${next.bab}; Fort ${current.fort}  ${next.fort}; Ref ${current.reflex}  ${next.reflex}; Will ${current.will}  ${next.will}.</p><p>Skill award ${skillAward} (${skills.classPoints} class + ${skills.racialExtra} racial) and 5 training points. PHB p. 105 uses eligible INT held for most of the previous level, excluding spell and item bonuses. Confirm that ${intelligence} meets that rule; if it does not, cancel and leave the award for GM adjudication.</p><p>Confirm only if alive and conscious and the GM checked class eligibility and outstanding effects.</p>`,yes:{label:"Record level"},no:{label:"Cancel"}});
+      const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Record character level"},content:`<p>${Handlebars.escapeExpression(actor.name)}: ${Handlebars.escapeExpression(reference.name)} ${classLevel} (character level ${next.level}).</p><p>HP die ${die.total} + CON ${abilityModifier(con)} = <strong>+${gained} HP</strong>. Current HP ${hp.value} → ${hp.value+gained}; maximum ${hp.max} → ${hp.max+gained}.</p><p>Base BAB ${current.bab} → ${next.bab}; Fort ${current.fort} → ${next.fort}; Ref ${current.reflex} → ${next.reflex}; Will ${current.will} → ${next.will}.</p><p>Skill award ${skillAward} (${skills.classPoints} class + ${skills.racialExtra} racial) and 5 training points. PHB p. 105 uses eligible INT held for most of the previous level, excluding spell and item bonuses. Confirm that ${intelligence} meets that rule; if it does not, cancel and leave the award for GM adjudication.</p><p>Confirm only if alive and conscious and the GM checked class eligibility and outstanding effects.</p>`,yes:{label:"Record level"},no:{label:"Cancel"}});
       if (!confirmed) return;
       if (actor._stats?.modifiedTime!==snapshot || actor.system.history.length!==history.length) return ui.notifications.warn("Character changed during advancement. Review and try again.");
       const nextHistory=[...history.map(e=>e.toObject?.()??e),{className:reference.name,originalHpRoll:die.total,hpGain:gained,skillAward,eligibleInt:intelligence,trainingAward:5,trainingComplete:false}];
@@ -339,6 +339,10 @@ class EntrySheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 Hooks.once("init",()=>{
   Handlebars.registerHelper("eqCleanEqual",(a,b)=>a===b);
   const {DocumentSheetConfig}=foundry.applications.apps;
+  const BaseActor=CONFIG.Actor.documentClass;
+  CONFIG.Actor.documentClass=class EQRPGActor extends BaseActor {
+    getRollData() {return combatRollData(this.system,super.getRollData());}
+  };
   CONFIG.Actor.dataModels={character:PersonData,npc:PersonData};
   CONFIG.Item.dataModels={equipment:EntryData,spell:EntryData,feature:EntryData,skill:EntryData};
   DocumentSheetConfig.registerSheet(foundry.documents.Actor,"eqrpg-clean",PersonSheet,{types:["character","npc"],makeDefault:true});
@@ -357,4 +361,3 @@ Hooks.once("ready",async()=>{
 });
 
 export {PersonSheet};
-

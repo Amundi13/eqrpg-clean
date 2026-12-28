@@ -9,8 +9,8 @@ export const REVIEWED_SPELLS=Object.freeze({
 
 export function maximumSpellLevel(className,classLevel) {
   const key=String(className??"").toLowerCase().replace(/[\s-]/g,"");
-  const dedicated=new Set(["druid","necromancer","shaman"]);
-  const hybrid=new Set(["ranger","shadowknight"]);
+  const dedicated=new Set(["bard","cleric","druid","enchanter","magician","necromancer","shaman","wizard"]);
+  const hybrid=new Set(["beastlord","paladin","ranger","shadowknight"]);
   if ((!dedicated.has(key)&&!hybrid.has(key)) || !Number.isInteger(classLevel) || classLevel<1) return 0;
   return dedicated.has(key)?Math.floor((classLevel+1)/2):Math.max(0,Math.floor((classLevel-3)/2));
 }
@@ -32,4 +32,3 @@ export function provisionalSpellCost(className,name,level) {
   const key=String(className??"").toLowerCase().replace(/[\s-]/g,"");
   return PROVISIONAL_SPELL_COSTS[`${key}|${level}|${name}`]??null;
 }
-
